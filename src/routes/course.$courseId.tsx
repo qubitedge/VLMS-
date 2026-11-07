@@ -8,6 +8,8 @@ import { CheckCircle2 } from "lucide-react";
 import { AuthModal } from "@/components/AuthModal";
 import { CertificateModal } from "@/components/Certificate";
 import { supabase, awardBadge, getCompletedExperimentsForCourse } from "@/lib/supabase";
+import { isCourseUnlocked, subscribeToPaymentUpdates } from "@/lib/payment-service";
+import { CourseLockedGate } from "@/components/CourseLockedGate";
 export const Route = createFileRoute("/course/$courseId")({
   component: CoursePage,
 });
@@ -100,6 +102,28 @@ function CoursePage() {
   const [solvedExps, setSolvedExps] = useState<Set<string>>(new Set());
   const [learnedExps, setLearnedExps] = useState<Set<string>>(new Set());
   const [completionsLoaded, setCompletionsLoaded] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const checkUnlockStatus = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        const uid = user?.id || (typeof window !== "undefined" ? localStorage.getItem("vlms_user_id") : null);
+        setCurrentUserId(uid);
+        setIsUnlocked(isCourseUnlocked(courseId, uid));
+      } catch (e) {
+        setIsUnlocked(isCourseUnlocked(courseId, null));
+      }
+    };
+
+    checkUnlockStatus();
+    const unsubscribe = subscribeToPaymentUpdates(() => {
+      checkUnlockStatus();
+    });
+
+    return () => unsubscribe();
+  }, [courseId]);
 
   useEffect(() => {
     const loadCompletions = async () => {
@@ -303,8 +327,24 @@ function CoursePage() {
                   <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-cyan-600/80" style={{ width: '400px', height: '400px', borderRadius: '50%', filter: 'blur(120px)', opacity: 0.1 }} />
                 </div>
               )}
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-background/50 text-xs font-medium text-muted-foreground mb-4 w-fit">
-                <Book className="size-3.5" /> Syllabus Overview
+              <div className="flex items-center gap-3 mb-4 flex-wrap">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-background/50 text-xs font-medium text-muted-foreground w-fit">
+                  <Book className="size-3.5" /> Syllabus Overview
+                </div>
+                {isUnlocked ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="size-3.5" /> Complete Access Active
+                  </span>
+                ) : (
+                  <Link
+                    to="/payment"
+                    search={{ course: courseId }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-bold text-amber-600 dark:text-amber-400 transition-all shadow-sm"
+                  >
+                    <Lock className="size-3.5" />
+                    <span>Locked &bull; Unlock for ₹50</span>
+                  </Link>
+                )}
               </div>
               <h1 className="font-display text-4xl lg:text-5xl font-bold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-r from-cyan to-primary pb-1">
                 {course.title}
@@ -330,6 +370,31 @@ function CoursePage() {
                 <div className="flex items-center gap-2 bg-background/50 px-3 py-2 rounded-lg border border-border/50">
                   🏆 <span>Certificate Available</span>
                 </div>
+              </div>
+
+              {/* PDF Manual & Handbook Download Button */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {isUnlocked ? (
+                  <a
+                    href={`/books/${course.title.replace(/[^a-zA-Z0-9_-]/g, "_")}_Laboratory_Manual_and_Handbook.pdf`}
+                    download={`${course.title.replace(/[^a-zA-Z0-9_-]/g, "_")}_Laboratory_Manual_and_Handbook.pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-md hover:shadow-cyan-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Download className="size-4" />
+                    <span>Download Complete Handbook & Lab Manual (PDF)</span>
+                  </a>
+                ) : (
+                  <Link
+                    to="/payment"
+                    search={{ course: courseId }}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-md transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Lock className="size-4" />
+                    <span>Unlock Handbook & Lab Manual (₹50)</span>
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -574,6 +639,16 @@ function CoursePage() {
               )}
 
               {currentTab === "Short Notes" && (
+                !isUnlocked ? (
+                  <div className="space-y-6">
+                    <CourseLockedGate
+                      courseId={courseId}
+                      courseTitle={course.title}
+                      experimentsCount={allExperiments.length}
+                      itemType="handbook"
+                    />
+                  </div>
+                ) : (
                 <section className={hasCustomBg ? "prose prose-slate dark:prose-invert max-w-none prose-lg" : ""}>
                   <div className="flex items-center justify-between mb-8">
                     <h2 className={`text-2xl md:text-3xl font-bold w-fit block ${hasCustomBg ? 'text-slate-900 dark:text-white' : 'text-transparent bg-clip-text bg-gradient-to-r from-cyan to-primary'}`}>
@@ -947,6 +1022,7 @@ function CoursePage() {
                     </div>
                   )}
                 </section>
+                )
               )}
 
               {currentTab === "Target Audience" && course.targetAudience && (
@@ -981,6 +1057,32 @@ function CoursePage() {
                   <h2 className={`text-2xl md:text-3xl font-bold mb-8 w-fit block ${hasCustomBg ? 'text-slate-900 dark:text-white' : 'text-transparent bg-clip-text bg-gradient-to-r from-cyan to-primary'}`}>
                     List of Experiments
                   </h2>
+
+                  {!isUnlocked && (
+                    <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-amber-500/15 via-card to-card border border-amber-500/30 flex items-center justify-between flex-wrap gap-4 shadow-lg">
+                      <div className="flex items-center gap-3.5">
+                        <div className="size-11 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                          <Lock className="size-6" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-base text-foreground">
+                            Laboratory Experiments & Compilers Locked
+                          </h3>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Unlock full interactive compiler workspaces, algorithmic simulations, and all {allExperiments.length} experiments for ₹50.
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        to="/payment"
+                        search={{ course: courseId }}
+                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-md transition-all hover:scale-105"
+                      >
+                        Unlock All Experiments (₹50)
+                      </Link>
+                    </div>
+                  )}
+
                   <div className="space-y-8">
                     {course.weeks.map((week, index) => (
                       <div key={index} className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm hover:shadow-xl hover:border-cyan/30 transition-all duration-500 group">
@@ -1024,29 +1126,42 @@ function CoursePage() {
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2 shrink-0 w-full sm:w-auto">
-  <Link
-    to="/workspace"
-    search={{ exp: exp.id, mode: "learn" }}
-    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-cyan/30 hover:bg-cyan/10 text-cyan text-sm font-semibold transition-all flex-1 sm:flex-initial"
-  >
-    <Book className="size-4" /> Learn
-  </Link>
-  {!["mathematics-for-emerging-technologies", "classical-mechanics-and-electromagnetism", "computer-architecture-and-digital-logic"].includes(courseId) && (
-    learnedExps.has(exp.id) ? (
-      <Link
-        to="/workspace"
-        search={{ exp: exp.id, mode: "solve" }}
-        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-cyan to-primary text-white text-sm font-semibold shadow-md hover:shadow-lg hover:shadow-cyan/20 hover:scale-[1.02] active:scale-95 transition-all flex-1 sm:flex-initial"
-      >
-        <Code className="size-4" /> Solve
-      </Link>
-    ) : (
-      <button disabled className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-200/10 text-muted-foreground border border-border/40 text-sm font-semibold cursor-not-allowed opacity-50 flex-1 sm:flex-initial" title="Complete the Learn section first to unlock">
-        <Lock className="size-4" /> Solve (Locked)
-      </button>
-    )
-  )}
-</div>
+                                  {!isUnlocked ? (
+                                    <Link
+                                      to="/payment"
+                                      search={{ course: courseId }}
+                                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 text-xs font-bold transition-all shadow-sm flex-1 sm:flex-initial"
+                                    >
+                                      <Lock className="size-3.5" />
+                                      <span>Unlock (₹50)</span>
+                                    </Link>
+                                  ) : (
+                                    <>
+                                      <Link
+                                        to="/workspace"
+                                        search={{ exp: exp.id, mode: "learn" }}
+                                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-cyan/30 hover:bg-cyan/10 text-cyan text-sm font-semibold transition-all flex-1 sm:flex-initial"
+                                      >
+                                        <Book className="size-4" /> Learn
+                                      </Link>
+                                      {!["mathematics-for-emerging-technologies", "classical-mechanics-and-electromagnetism", "computer-architecture-and-digital-logic"].includes(courseId) && (
+                                        learnedExps.has(exp.id) ? (
+                                          <Link
+                                            to="/workspace"
+                                            search={{ exp: exp.id, mode: "solve" }}
+                                            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-cyan to-primary text-white text-sm font-semibold shadow-md hover:shadow-lg hover:shadow-cyan/20 hover:scale-[1.02] active:scale-95 transition-all flex-1 sm:flex-initial"
+                                          >
+                                            <Code className="size-4" /> Solve
+                                          </Link>
+                                        ) : (
+                                          <button disabled className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-200/10 text-muted-foreground border border-border/40 text-sm font-semibold cursor-not-allowed opacity-50 flex-1 sm:flex-initial" title="Complete the Learn section first to unlock">
+                                            <Lock className="size-4" /> Solve (Locked)
+                                          </button>
+                                        )
+                                      )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>

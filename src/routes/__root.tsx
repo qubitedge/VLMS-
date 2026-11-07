@@ -9,7 +9,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Database, FlaskConical, BookOpen, Beaker, Users, Terminal } from "lucide-react";
+import { LayoutDashboard, Database, FlaskConical, BookOpen, Beaker, Users, Terminal, ShieldCheck } from "lucide-react";
+import { getPendingCount, subscribeToPaymentUpdates } from "@/lib/payment-service";
 import { Loader } from "@/components/Loader";
 import { ErrorGraphic } from "@/components/ErrorGraphic";
 
@@ -189,6 +190,34 @@ function ProfileNav() {
   );
 }
 
+function AdminNavPill() {
+  const [pending, setPending] = useState(0);
+
+  useEffect(() => {
+    setPending(getPendingCount());
+    const unsub = subscribeToPaymentUpdates(() => {
+      setPending(getPendingCount());
+    });
+    return () => unsub();
+  }, []);
+
+  return (
+    <Link
+      to="/admin"
+      className="relative flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground text-xs font-semibold transition-colors shrink-0"
+      title="Admin Portal — Verify UPI Payments"
+    >
+      <ShieldCheck className="size-4 text-cyan" />
+      <span className="hidden xl:inline">Admin</span>
+      {pending > 0 && (
+        <span className="flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-slate-950 animate-bounce">
+          {pending}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 function DynamicIsland() {
   return (
     <div className="fixed top-2 md:top-4 left-1/2 -translate-x-1/2 z-40 w-[min(1440px,calc(100vw-1rem))] md:w-[min(1440px,calc(100vw-2rem))]">
@@ -224,8 +253,9 @@ function DynamicIsland() {
 
         <span className="h-8 w-px bg-border shrink-0" />
 
-        {/* Profile Nav */}
-        <div className="shrink-0">
+        {/* Admin & Profile Nav */}
+        <div className="shrink-0 flex items-center gap-1">
+          <AdminNavPill />
           <ProfileNav />
         </div>
       </div>

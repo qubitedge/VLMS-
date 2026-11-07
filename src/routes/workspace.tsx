@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Play, Save, RotateCcw, CheckCircle2, Terminal, ArrowLeft, Lightbulb, Beaker, HelpCircle, Database, Book, Volume2, Square, Sparkles, ExternalLink, Cpu, PanelLeftClose, PanelLeftOpen, Download, Code2, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Play, Save, RotateCcw, CheckCircle2, Terminal, ArrowLeft, Lightbulb, Beaker, HelpCircle, Database, Book, Volume2, Square, Sparkles, ExternalLink, Cpu, PanelLeftClose, PanelLeftOpen, Download, Code2, ChevronLeft, ChevronRight, Check, Lock } from "lucide-react";
 import { courses } from "@/lib/course-data";
+import { isCourseUnlocked, subscribeToPaymentUpdates } from "@/lib/payment-service";
 import Editor from "@monaco-editor/react";
 import { toast } from "sonner";
 import { supabase, awardBadge, markExperimentComplete, migrateGuestProgress, getQuestionsForExperiment} from "@/lib/supabase";
@@ -1124,6 +1125,24 @@ function Workspace() {
   const [isError, setIsError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(true);
+
+  useEffect(() => {
+    if (details?.course?.id) {
+      const checkAccess = async () => {
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          const uid = user?.id || (typeof window !== "undefined" ? localStorage.getItem("vlms_user_id") : null);
+          setIsUnlocked(isCourseUnlocked(details.course.id, uid));
+        } catch (e) {
+          setIsUnlocked(isCourseUnlocked(details.course.id, null));
+        }
+      };
+      checkAccess();
+      const unsub = subscribeToPaymentUpdates(() => checkAccess());
+      return () => unsub();
+    }
+  }, [details?.course?.id]);
 
   // SQL-specific state
   const [sqlLoaded, setSqlLoaded] = useState(false);
@@ -2178,6 +2197,42 @@ except BaseException:
 
   if (!details) {
     return renderSandbox();
+  }
+
+  if (details?.course?.id && !isUnlocked) {
+    return (
+      <div className="min-h-[85vh] flex items-center justify-center p-4">
+        <div className="w-full max-w-xl p-8 rounded-3xl border border-amber-500/30 bg-card/90 backdrop-blur-xl shadow-2xl text-center">
+          <div className="size-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4 text-amber-500">
+            <Lock className="size-8" />
+          </div>
+          <span className="px-3 py-1 rounded-full bg-secondary text-xs font-semibold text-muted-foreground">
+            {details.course.title}
+          </span>
+          <h2 className="text-2xl font-bold font-display text-foreground mt-3 mb-2">
+            Experiment Locked — Course Access Required
+          </h2>
+          <p className="text-sm text-muted-foreground mb-6 max-w-md mx-auto leading-relaxed">
+            "{title}" is part of {details.course.title}. Unlock full access to this course, all {details.course.weeks.flatMap((w) => w.experiments).length} experiments, and the theoretical handbook for just ₹50.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              to="/payment"
+              search={{ course: details.course.id }}
+              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm shadow-lg transition-all"
+            >
+              Unlock Course for ₹50
+            </Link>
+            <Link
+              to={`/course/${details.course.id}`}
+              className="w-full sm:w-auto px-5 py-3 rounded-xl border border-border hover:bg-secondary text-xs font-semibold text-muted-foreground hover:text-foreground transition-all"
+            >
+              Back to Course
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

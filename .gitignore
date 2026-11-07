@@ -34,3 +34,7 @@ dist-ssr
 
 # Environment files
 .env
+
+# Generated book builds
+generated_books/
+

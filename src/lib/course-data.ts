@@ -1453,7 +1453,7 @@ export const courses: Record<string, Course> = {
       "The lab covers structured experiments across key C Programming concepts — from basic I/O and arithmetic to pointers, data structures, recursion, and file handling. Each experiment includes a clear objective, problem statement, pre-loaded starter code, stdin support for interactive programs, and expected output for self-verification.",
       "Students can attempt all lab problems directly in the browser using a professional code editor powered by a real GCC compiler via the Wandbox execution engine."
     ],
-    "shortNotes": "cShortNotes",
+    "shortNotes": cShortNotes,
     "targetAudience": {
       "primary": "Students of engineering and computer science enrolled in introductory C programming courses.",
       "prerequisites": [

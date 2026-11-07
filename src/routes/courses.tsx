@@ -1068,12 +1068,15 @@ function CoursesPage() {
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-2.5 w-fit mt-auto pt-2">
+        <div className="relative z-10 flex items-center gap-2.5 w-fit mt-auto pt-2 flex-wrap">
           <div
             className={`inline-flex items-center justify-center gap-1.5 px-4 py-1.5 bg-transparent border ${btnBorderClass} rounded-full text-[13px] font-medium text-[#111111] dark:text-slate-300 hover:bg-[#111F22]/5 dark:hover:bg-slate-800 transition-colors`}
           >
             Explore Course <ArrowRight className="w-3.5 h-3.5" />
           </div>
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-500">
+            ₹50 to Unlock
+          </span>
         </div>
 
         {/* Background Icon */}

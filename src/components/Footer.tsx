@@ -68,7 +68,7 @@ export function Footer() {
             {/* Social Channels */}
             <div className="flex items-center gap-3 mt-3">
               <a
-                href="https://github.com"
+                href="https://github.com/qubitedge/VLMS-"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="VLMS GitHub Repository"
@@ -77,7 +77,7 @@ export function Footer() {
                 <Github className="size-4" />
               </a>
               <a
-                href="https://linkedin.com"
+                href="https://www.linkedin.com/in/dr-g-jaya-suma"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="LinkedIn Official Page"
@@ -85,15 +85,13 @@ export function Footer() {
               >
                 <Linkedin className="size-4" />
               </a>
-              <a
-                href="https://discord.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Discord Community"
+              <Link
+                to="/contact"
+                aria-label="Contact and Feedback"
                 className="size-9 rounded-xl border border-border bg-secondary/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary hover:border-cyan/40 transition-all duration-300 shadow-sm"
               >
-                <MessageSquareText className="size-4" />
-              </a>
+                <Mail className="size-4" />
+              </Link>
             </div>
           </div>
 
@@ -106,6 +104,15 @@ export function Footer() {
             <div className="flex flex-col gap-2.5 text-sm text-muted-foreground">
               <Link to="/courses" className="hover:text-cyan transition-colors flex items-center gap-1">
                 Virtual Labs
+              </Link>
+              <Link to="/payment" className="text-amber-500 font-semibold hover:text-amber-400 transition-colors">
+                Unlock Course (₹50)
+              </Link>
+              <Link to="/verification" className="hover:text-cyan transition-colors">
+                Verification Desk
+              </Link>
+              <Link to="/admin" className="text-cyan font-semibold hover:underline transition-colors">
+                Admin Portal
               </Link>
               <Link to="/workspace" className="hover:text-cyan transition-colors flex items-center gap-1">
                 Playground & Compiler
