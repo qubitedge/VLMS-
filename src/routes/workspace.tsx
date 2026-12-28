@@ -125,7 +125,8 @@ import { JavaJDBCConnectSim } from "@/components/simulations/JavaJDBCConnectSim"
 import { JavaJDBCInsertSim } from "@/components/simulations/JavaJDBCInsertSim";
 import { JavaJDBCDeleteSim } from "@/components/simulations/JavaJDBCDeleteSim";
 import { PostSolveAuthModal } from '@/components/PostSolveAuthModal';
-import { markGuestSolved, hasGuestSolved } from '@/lib/guestProgress';
+import { markGuestSolved } from '@/lib/guestProgress';
+import { formatRunResult } from '@/lib/run-result';
 import { QuantumWorkspace } from "@/components/QuantumWorkspace";
 import { BlochSphereSandbox } from "@/components/quantum/BlochSphereSandbox";
 import { BB84QkdSimulator } from "@/components/quantum/BB84QkdSimulator";
@@ -251,6 +252,8 @@ async function loadQuantumPyodide(): Promise<any> {
     const pyodide = await loadPyodide();
     // Load numpy and matplotlib
     await pyodide.loadPackage(['numpy', 'matplotlib']);
+    // Build matplotlib's font cache now so its notice doesn't show up in the first run
+    await pyodide.runPythonAsync("import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot");
     return pyodide;
   })();
   return quantumPyodidePromise;
@@ -265,7 +268,7 @@ async function loadDatavizPyodide(): Promise<any> {
     const pyodide = await loadPyodide();
 
     // 1. Load everything available as a native Pyodide wheel first
-    await pyodide.loadPackage(['numpy', 'pandas', 'matplotlib', 'micropip']);
+    await pyodide.loadPackage(['numpy', 'pandas', 'matplotlib', 'micropip', 'pyodide-http']);
 
     // 2. Install packages not bundled with Pyodide via micropip (PyPI pure-python/WASM wheels)
     await pyodide.runPythonAsync(`
@@ -275,7 +278,10 @@ await micropip.install(['seaborn', 'scipy', 'plotly'])
 
     // 3. Pre-import heavy libraries once so subsequent runs are fast,
     //    and so any import errors surface immediately at load time (not at Run time).
+    //    pyodide_http lets urllib (sns.load_dataset, pd.read_csv) use the browser's network.
     await pyodide.runPythonAsync(`
+import pyodide_http
+pyodide_http.patch_all()
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -378,7 +384,11 @@ function SqlResultView({ tables, messages, error }: { tables: SqlResultTable[]; 
 // ── Main Component ───────────────────────────────────────────────────────────
 function SimulationPlayer({ data }: { data: any }) {
   const [stepIdx, setStepIdx] = useState(0);
-  const step = data.steps[stepIdx];
+  // Some labs ship a standalone HTML page instead of step data
+  if (typeof data === "string") {
+    return <iframe src={data} title="Interactive simulation" className="w-full h-full min-h-[600px] rounded-lg border border-border bg-white" />;
+  }
+  const step = data?.steps?.[stepIdx];
   if (!step) return null;
 
   return (
@@ -931,11 +941,13 @@ plt.show()`);
       "plotly": plotly,
   }
   
+  _vlms_failed = False
   try:
       exec(${JSON.stringify(code)}, _globals)
   except SystemExit:
       pass
   except BaseException:
+      _vlms_failed = True
       traceback.print_exc()
   
   # Emit results as a single JSON blob on its own dedicated marker line
@@ -943,7 +955,7 @@ plt.show()`);
       "plots": [p[1] for p in _plots],
       "plotly_htmls": _plotly_htmls
   }
-  print("__DATAVIZ_RESULT__:" + json.dumps(_result))
+  print("\\n__DATAVIZ_RESULT__:" + json.dumps(_result))
   `;
   
       await pyodide.runPythonAsync(runCode);
@@ -969,20 +981,15 @@ plt.show()`);
         }
       }
   
-      if (stderrBuffer) {
-        setIsError(true);
-        setOutput(stderrBuffer.replace(/\n$/, ""));
-      } else if (imageData.length > 0 || plotlyHtmls.length > 0) {
-        setOutput(cleanOutput.trim() || "Plot generated successfully!");
-        setIsError(false);
-        (window as any).__dataviz_images = imageData;
-        (window as any).__dataviz_plotly_htmls = plotlyHtmls;
-      } else {
-        setIsError(false);
-        setOutput(cleanOutput.trim() || "Program exited with no output.");
-        (window as any).__dataviz_images = [];
-        (window as any).__dataviz_plotly_htmls = [];
-      }
+      // stderr also carries harmless warnings; only a real exception is an error
+      const hasPlots = imageData.length > 0 || plotlyHtmls.length > 0;
+      setIsError(pyodide.globals.get("_vlms_failed"));
+      setOutput(
+        [cleanOutput.trim(), stderrBuffer.trim()].filter(Boolean).join("\n\n") ||
+          (hasPlots ? "Plot generated successfully!" : "Program exited with no output."),
+      );
+      (window as any).__dataviz_images = imageData;
+      (window as any).__dataviz_plotly_htmls = plotlyHtmls;
     } catch (err: any) {
       setIsError(true);
       setOutput(err.message || "An error occurred during execution.");
@@ -1330,27 +1337,31 @@ ORDER  BY grade DESC;`,
 
     try {
       const pyodide = pyodideRef.current;
-      let stdoutBuffer = "";
-      let stderrBuffer = "";
+      // Fetch numpy, pandas, sklearn, etc. on demand when the code imports them
+      await pyodide.loadPackagesFromImports(code);
 
-      pyodide.setStdout({
-        batched: (str: string) => {
-          stdoutBuffer += str + "\n";
-        },
-      });
-
-      pyodide.setStderr({
-        batched: (str: string) => {
-          stderrBuffer += str + "\n";
-        },
-      });
+      // One buffer for both streams keeps output and errors in the order they happened
+      // (`write`, unlike `batched`, also delivers text that has no trailing newline)
+      let buffer = "";
+      const capture = () => {
+        const decoder = new TextDecoder();
+        return {
+          write: (bytes: Uint8Array) => {
+            buffer += decoder.decode(bytes, { stream: true });
+            return bytes.length;
+          },
+        };
+      };
+      pyodide.setStdout(capture());
+      pyodide.setStderr(capture());
 
       // Run user code directly — Pyodide captures print() output via the
       // JS-level setStdout/setStderr callbacks registered above.
       // Do NOT redirect sys.stdout inside Python; Pyodide bypasses it.
       const runCode = `
-import sys, io, builtins, traceback
+import sys, io, os, builtins, traceback
 
+os.environ["MPLBACKEND"] = "Agg"
 sys.stdin = io.StringIO(${JSON.stringify(stdin || "")})
 
 def _custom_input(prompt=""):
@@ -1363,22 +1374,22 @@ def _custom_input(prompt=""):
 
 builtins.input = _custom_input
 
+_vlms_failed = False
 try:
     exec(${JSON.stringify(code)}, {"__builtins__": builtins, "__name__": "__main__"})
 except SystemExit:
     pass
 except BaseException:
+    _vlms_failed = True
+    sys.stdout.flush()
     traceback.print_exc()
+finally:
+    sys.stdout.flush()
 `;
       await pyodide.runPythonAsync(runCode);
 
-      if (stderrBuffer) {
-        setIsError(true);
-        setOutput(stderrBuffer.replace(/\n$/, ""));
-      } else {
-        setIsError(false);
-        setOutput(stdoutBuffer.replace(/\n$/, "") || "Program exited with no output.");
-      }
+      setIsError(pyodide.globals.get("_vlms_failed"));
+      setOutput(buffer.replace(/\n$/, "") || "Program exited with no output.");
     } catch (err: any) {
       setIsError(true);
       setOutput(err.message || "An error occurred during local python execution.");
@@ -1387,7 +1398,7 @@ except BaseException:
     }
   };
 
-  // ── C / Java / Python Run (Wandbox + Paiza fallback) ─────────────────────
+  // ── C / Java Run (Wandbox + Paiza fallback) ─────────────────────
   const handleRunCode = async () => {
     setIsLoading(true);
     setOutput("Executing...");
@@ -1397,7 +1408,6 @@ except BaseException:
       const compilerMap: Record<string, string> = {
         c: "gcc-head-c",
         java: "openjdk-jdk-22+36",
-        python: "cpython-head",
       };
   
       let finalCode = code;
@@ -1505,16 +1515,9 @@ except BaseException:
       }
 
       // --- Process successful Wandbox response ---
-      if (data.compiler_error) {
-        setIsError(true);
-        setOutput(data.compiler_error);
-      } else if (data.program_error) {
-        setIsError(true);
-        setOutput(data.program_error);
-      } else {
-        setIsError(false);
-        setOutput(data.program_output || "Program exited with no output.");
-      }
+      const result = formatRunResult(data);
+      setIsError(result.isError);
+      setOutput(result.output);
     } catch (err: any) {
       setIsError(true);
       setOutput(`Execution failed: ${err.message || "Compiler server unavailable"}\n\nPlease try again.`);
@@ -1526,7 +1529,7 @@ except BaseException:
   const handleRun = () => {
     if (language === "sql") {
       handleRunSql();
-    } else if (language === "python" && (!details || details.course.id === "python" || details.course.id === "machine-learning" || details.course.id === "llms")) {
+    } else if (language === "python") {
       handleRunPyodide();
     } else {
       handleRunCode();
@@ -1734,6 +1737,8 @@ except BaseException:
     }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
+      if (details) markGuestSolved(details.experiment.id, details.course.id);
+
       // ── GUEST PATH: Check if they've already skipped once for this experiment ──
       const alreadyShown = sessionStorage.getItem('vlms_popup_shown') === 'true';
       if (alreadyShown) {
@@ -1876,6 +1881,8 @@ except BaseException:
           const { data: { user } } = await supabase.auth.getUser();
           if (user && details?.experiment?.id && details?.course?.id) {
             await markExperimentComplete(user.id, details.experiment.id, details.course.id);
+          } else if (details) {
+            markGuestSolved(details.experiment.id, details.course.id);
           }
         };
         saveCompletion();

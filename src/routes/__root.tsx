@@ -17,7 +17,7 @@ import { ErrorGraphic } from "@/components/ErrorGraphic";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
-import { supabase } from "../lib/supabase";
+import { supabase, migrateGuestProgress } from "../lib/supabase";
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -145,7 +145,10 @@ function ProfileNav() {
     // 2. Continuous Listener: Watch for background state modifications (SIGN_IN, SIGN_OUT)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        fetchUserProfile(session.user.id);
+        const userId = session.user.id;
+        fetchUserProfile(userId);
+        // Deferred: Supabase can deadlock if its client is used inside this callback
+        if (event === 'SIGNED_IN') setTimeout(() => migrateGuestProgress(userId), 0);
       } else {
         setIsLoggedIn(false);
         setName('');

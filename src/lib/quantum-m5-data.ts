@@ -351,10 +351,11 @@ print(f"Generalized Rabi Frequency Omega_eff: {omega_eff:.3f} rad/s")
 print(f"Maximum Transition Probability: {(omega / omega_eff)**2 * 100:.1f}%")
 
 # 2. Jaynes-Cummings Model (Quantized Cavity Field - Collapse and Revival)
+import math
 g = 2.5        # Vacuum Rabi coupling
 n_mean = 10    # Mean photon number in coherent cavity field
 max_n = 35
-p_n = [np.exp(-n_mean) * (n_mean**n) / np.math.factorial(n) for n in range(max_n)]
+p_n = [np.exp(-n_mean) * (n_mean**n) / math.factorial(n) for n in range(max_n)]
 
 inversion_jc = np.zeros_like(t)
 for n, p in enumerate(p_n):

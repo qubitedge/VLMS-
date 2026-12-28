@@ -27,6 +27,31 @@ class Statevector:
     def from_instruction(qc):
         return qc._simulate_statevector()
 
+class DensityMatrix:
+    def __init__(self, data):
+        if isinstance(data, Statevector):
+            data = np.outer(data.data, data.data.conj())
+        self.data = np.array(data, dtype=complex)
+
+    def __repr__(self):
+        return f"DensityMatrix({np.round(self.data, 3)})"
+
+    def purity(self):
+        return float(np.real(np.trace(self.data @ self.data)))
+
+class Operator:
+    def __init__(self, data):
+        self.data = data._unitary() if isinstance(data, QuantumCircuit) else np.array(data, dtype=complex)
+
+    def __repr__(self):
+        return f"Operator({np.round(self.data, 3)})"
+
+    def __array__(self, dtype=None, copy=None):
+        return np.array(self.data, dtype=dtype)
+
+    def is_unitary(self):
+        return bool(np.allclose(self.data.conj().T @ self.data, np.eye(len(self.data))))
+
 # ── Gate matrices ─────────────────────────────────────────────────────────────
 _H = np.array([[1, 1], [1, -1]], dtype=complex) / np.sqrt(2)
 _X = np.array([[0, 1], [1, 0]], dtype=complex)
@@ -47,88 +72,36 @@ def _u_matrix(theta, phi, lam):
         [np.exp(1j * phi) * s, np.exp(1j * (phi + lam)) * c]
     ], dtype=complex)
 
-def _tensor_gate(gate, target, n):
-    ops = [_I] * n
-    ops[target] = gate
-    result = ops[0]
-    for op in ops[1:]:
-        result = np.kron(result, op)
-    return result
+def _rx_matrix(theta):
+    c, s = np.cos(theta / 2), np.sin(theta / 2)
+    return np.array([[c, -1j * s], [-1j * s, c]], dtype=complex)
 
-def _permutation_matrix_for_order(order, n):
+def _rz_matrix(theta):
+    return np.diag([np.exp(-1j * theta / 2), np.exp(1j * theta / 2)])
+
+# Multi-qubit gates, little-endian like Qiskit: the first qubit is the lowest bit.
+_CX = np.eye(4, dtype=complex)[[0, 3, 2, 1]]
+_CZ = np.diag([1, 1, 1, -1]).astype(complex)
+_SWAP = np.eye(4, dtype=complex)[[0, 2, 1, 3]]
+_CCX = np.eye(8, dtype=complex)[[0, 1, 2, 7, 4, 5, 6, 3]]
+
+def _embed(op, qubits, n):
     """
-    Build a permutation matrix P (dim_n x dim_n).
-
-    `order` is a list of length n: order[k] = which qubit occupies kron
-    position k. This matches the SAME convention _tensor_gate already uses
-    elsewhere in this shim (ops[target] = gate, then kron(ops[0], ops[1], ...)
-    — i.e. qubit index == position in the kron chain, directly).
-
-    P maps a basis state expressed in this custom `order` arrangement back
-    into the standard qubit-ordered basis (qubit 0 first, qubit 1 next, ...).
+    Expand `op`, acting on `qubits`, to the full n-qubit space. Everything in
+    this shim is little-endian (qubit 0 = rightmost bit), matching Qiskit.
     """
-    dim = 2 ** n
-    P = np.zeros((dim, dim), dtype=complex)
-    for new_index in range(dim):
-        bits = format(new_index, f'0{n}b')  # bits[k] = value of qubit order[k]
-        orig_bits = [''] * n
-        for k, orig_qubit in enumerate(order):
-            orig_bits[orig_qubit] = bits[k]
-        orig_index = int(''.join(orig_bits), 2)
-        P[orig_index, new_index] = 1
-    return P
-def _embed_operator(op, other_n, self_n, qubit_map):
-    """
-    Correctly embed an `other_n`-qubit operator `op` into a `self_n`-qubit
-    space, placing other's local qubit i onto self's global qubit
-    qubit_map[i]. Handles ANY qubit count, ANY subset, ANY order —
-    not just same-width or leading-block cases.
-    """
-    if other_n > self_n:
-        raise ValueError("Cannot embed an operator with more qubits than the target circuit")
-    if len(qubit_map) != other_n:
-        raise ValueError(
-            f"qubit_map length ({len(qubit_map)}) must match other circuit's qubit count ({other_n})"
-        )
-    if len(set(qubit_map)) != len(qubit_map):
-        raise ValueError("qubit_map contains duplicate target qubits")
-    if any(q < 0 or q >= self_n for q in qubit_map):
-        raise ValueError("qubit_map contains an out-of-range qubit index")
-
-    if other_n == self_n:
-        if list(qubit_map) == list(range(self_n)):
-            return op
-        P = _permutation_matrix_for_order(list(qubit_map), self_n)
-        return P @ op @ P.conj().T
-
-    remaining = [q for q in range(self_n) if q not in qubit_map]
-    order = list(qubit_map) + remaining
-    extra = self_n - other_n
-    full_op = np.kron(op, np.eye(2 ** extra, dtype=complex))
-    P = _permutation_matrix_for_order(order, self_n)
-    return P @ full_op @ P.conj().T
-
-def _cnot_matrix(control, target, n):
-    dim = 2 ** n
-    mat = np.zeros((dim, dim), dtype=complex)
-    for i in range(dim):
-        bits = list(format(i, f'0{n}b'))
-        if bits[n - 1 - control] == '1':
-            bits[n - 1 - target] = '1' if bits[n - 1 - target] == '0' else '0'
-            j = int(''.join(bits), 2)
-            mat[j, i] = 1
-        else:
-            mat[i, i] = 1
-    return mat
-
-def _cz_matrix(control, target, n):
-    dim = 2 ** n
-    mat = np.eye(dim, dtype=complex)
-    for i in range(dim):
-        bits = format(i, f'0{n}b')
-        if bits[n - 1 - control] == '1' and bits[n - 1 - target] == '1':
-            mat[i, i] = -1
-    return mat
+    if len(set(qubits)) != len(qubits):
+        raise ValueError("duplicate qubit arguments")
+    if any(q < 0 or q >= n for q in qubits):
+        raise ValueError("qubit index out of range")
+    full = np.zeros((2 ** n, 2 ** n), dtype=complex)
+    mask = sum(1 << q for q in qubits)
+    for col in range(2 ** n):
+        sub_col = sum(((col >> q) & 1) << i for i, q in enumerate(qubits))
+        for sub_row in range(len(op)):
+            row = (col & ~mask) | sum(((sub_row >> i) & 1) << q for i, q in enumerate(qubits))
+            full[row, col] = op[sub_row, sub_col]
+    return full
 
 # ── Registers (Qiskit-style: QuantumRegister/ClassicalRegister + bit objects) ─
 class Qubit:
@@ -220,34 +193,51 @@ class QuantumCircuit:
             return self._creg_map[id(clbit)]
         return clbit
 
-    def _add_single(self, gate, qubit):
-        self._ops.append(_tensor_gate(gate, self._q(qubit), self.num_qubits))
+    def _add(self, gate, *qubits):
+        self._ops.append(_embed(gate, [self._q(q) for q in qubits], self.num_qubits))
         return _InstructionHandle()
 
-    def h(self, qubit):   return self._add_single(_H, qubit)
-    def x(self, qubit):   return self._add_single(_X, qubit)
-    def y(self, qubit):   return self._add_single(_Y, qubit)
-    def z(self, qubit):   return self._add_single(_Z, qubit)
-    def s(self, qubit):   return self._add_single(_S, qubit)
-    def t(self, qubit):   return self._add_single(_T, qubit)
-    def sdg(self, qubit): return self._add_single(_S.conj().T, qubit)
-    def tdg(self, qubit): return self._add_single(_T.conj().T, qubit)
+    def h(self, qubit):   return self._add(_H, qubit)
+    def x(self, qubit):   return self._add(_X, qubit)
+    def y(self, qubit):   return self._add(_Y, qubit)
+    def z(self, qubit):   return self._add(_Z, qubit)
+    def s(self, qubit):   return self._add(_S, qubit)
+    def t(self, qubit):   return self._add(_T, qubit)
+    def sdg(self, qubit): return self._add(_S.conj().T, qubit)
+    def tdg(self, qubit): return self._add(_T.conj().T, qubit)
+
+    def rx(self, theta, qubit):
+        return self._add(_rx_matrix(theta), qubit)
 
     def ry(self, theta, qubit):
-        return self._add_single(_ry_matrix(theta), qubit)
+        return self._add(_ry_matrix(theta), qubit)
+
+    def rz(self, theta, qubit):
+        return self._add(_rz_matrix(theta), qubit)
 
     def u(self, theta, phi, lam, qubit):
-        return self._add_single(_u_matrix(theta, phi, lam), qubit)
+        return self._add(_u_matrix(theta, phi, lam), qubit)
 
     def barrier(self, *args):
         return _InstructionHandle()
 
-    def cx(self, control, target):
-        self._ops.append(_cnot_matrix(self._q(control), self._q(target), self.num_qubits))
-        return _InstructionHandle()
+    def cx(self, control, target):       return self._add(_CX, control, target)
+    def cz(self, control, target):       return self._add(_CZ, control, target)
+    def swap(self, a, b):                return self._add(_SWAP, a, b)
+    def ccx(self, c1, c2, target):       return self._add(_CCX, c1, c2, target)
 
-    def cz(self, control, target):
-        self._ops.append(_cz_matrix(self._q(control), self._q(target), self.num_qubits))
+    def size(self):
+        return len(self._ops) + len(self._measurements)
+
+    def _unitary(self):
+        u = np.eye(2 ** self.num_qubits, dtype=complex)
+        for op in self._ops:
+            u = op @ u
+        return u
+
+    def measure_all(self):
+        self.num_classical = self.num_qubits
+        self._measurements = {q: q for q in range(self.num_qubits)}
         return _InstructionHandle()
 
     def measure(self, qubits, cbits):
@@ -263,7 +253,7 @@ class QuantumCircuit:
         if isinstance(state_str, str):
             dim = 2 ** self.num_qubits
             sv = np.zeros(dim, dtype=complex)
-            idx = int(state_str[::-1], 2)
+            idx = int(state_str, 2)  # leftmost character = highest qubit
             sv[idx] = 1.0
             self._initial_state = sv
         return _InstructionHandle()
@@ -334,11 +324,7 @@ class QuantumCircuit:
             qubit_map = [self._q(q) for q in qubits]
 
         for op in other._ops:
-            if other.num_qubits == self.num_qubits:
-                new_qc._ops.append(op)
-            else:
-                embedded = _embed_operator(op, other.num_qubits, self.num_qubits, qubit_map)
-                new_qc._ops.append(embedded)
+            new_qc._ops.append(_embed(op, qubit_map, self.num_qubits))
 
         return new_qc
 
@@ -369,8 +355,20 @@ class Aer:
             return _StatevectorBackend()
         return _QasmBackend()
 
-def transpile(circuit, backend):
-    return circuit
+def transpile(circuit, backend=None, optimization_level=0, **kwargs):
+    if not optimization_level:
+        return circuit
+    # ponytail: only cancels neighbouring gates that undo each other (H·H, X·X);
+    # real Qiskit also merges rotations and commutes gates.
+    out = circuit.compose(QuantumCircuit(circuit.num_qubits))
+    ops = []
+    for op in out._ops:
+        if ops and np.allclose(op @ ops[-1], np.eye(len(op))):
+            ops.pop()
+        else:
+            ops.append(op)
+    out._ops = ops
+    return out
 
 # ── Bloch Sphere renderer ────────────────────────────────────────────────────
 def _draw_bloch_sphere(vec, title=''):
@@ -419,7 +417,12 @@ _qiskit_mod.QuantumCircuit = QuantumCircuit
 _qiskit_mod.QuantumRegister = QuantumRegister
 _qiskit_mod.ClassicalRegister = ClassicalRegister
 _qiskit_mod.transpile = transpile
+_qiskit_mod.__path__ = []  # marks it as a package so `qiskit.xxx` imports resolve
 sys.modules['qiskit'] = _qiskit_mod
+
+_compiler_mod = types.ModuleType('qiskit.compiler')
+_compiler_mod.transpile = transpile
+sys.modules['qiskit.compiler'] = _compiler_mod
 
 _aer_mod = types.ModuleType('qiskit_aer')
 _aer_mod.Aer = Aer
@@ -427,6 +430,8 @@ sys.modules['qiskit_aer'] = _aer_mod
 
 _qi_mod = types.ModuleType('qiskit.quantum_info')
 _qi_mod.Statevector = Statevector
+_qi_mod.DensityMatrix = DensityMatrix
+_qi_mod.Operator = Operator
 sys.modules['qiskit.quantum_info'] = _qi_mod
 
 _vis_mod = types.ModuleType('qiskit.visualization')

@@ -64,14 +64,16 @@ export interface QuantumRunResult {
     const userCodeJson = JSON.stringify(cleanUser);
     const block3 = [
       '_user_globals = {"__builtins__": builtins, "__name__": "__main__", "plt": _plt}',
+      '_vlms_failed = False',
       'try:',
       `    exec(${userCodeJson}, _user_globals)`,
       'except SystemExit:',
       '    pass',
       'except BaseException:',
+      '    _vlms_failed = True',
       '    traceback.print_exc()',
       '',
-      'print("__PLOTS__:" + _json.dumps(_captured_figs))',
+      'print("\\n__PLOTS__:" + _json.dumps(_captured_figs))',
     ].join('\n');
   
     // Join three blocks — all top-level, no wrapping indentation
@@ -104,9 +106,11 @@ export interface QuantumRunResult {
   
     const cleanStdout = cleanLines.join('\n').trim();
   
-    if (stderrBuffer.trim()) {
-      return { stdout: cleanStdout, plots, error: stderrBuffer.trim() };
+    // stderr also carries harmless warnings; only a real exception is an error
+    const stderr = stderrBuffer.trim();
+    if (pyodide.globals.get('_vlms_failed')) {
+      return { stdout: cleanStdout, plots, error: stderr };
     }
   
-    return { stdout: cleanStdout, plots };
+    return { stdout: [cleanStdout, stderr].filter(Boolean).join('\n\n'), plots };
   }

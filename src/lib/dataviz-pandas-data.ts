@@ -80,7 +80,7 @@ plt.ylabel("Revenue ($)")
 plt.show()
 
 # 2. Stacked Bar Chart
-df.plot(kind='bar', stacked=True, colormap='teal', figsize=(8, 4), title="Stacked Revenue Composition")
+df.plot(kind='bar', stacked=True, colormap='viridis', figsize=(8, 4), title="Stacked Revenue Composition")
 plt.ylabel("Total Revenue ($)")
 plt.xlabel("Quarter")
 plt.legend(title="Department")

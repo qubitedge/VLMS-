@@ -15,12 +15,16 @@ from qiskit.quantum_info import Operator, Statevector
 import numpy as np
 
 # Verify Unitarity of Gates
-H = Operator(QuantumCircuit(1).compose(QuantumCircuit(1).h(0)))
+qc_h = QuantumCircuit(1)
+qc_h.h(0)
+H = Operator(qc_h)
 print("Hadamard Gate Matrix:")
 print(np.array(H))
 print("Is Unitary:", H.is_unitary())
 
-X = Operator(QuantumCircuit(1).compose(QuantumCircuit(1).x(0)))
+qc_x = QuantumCircuit(1)
+qc_x.x(0)
+X = Operator(qc_x)
 print("\\nX Gate Matrix:")
 print(np.array(X))
 print("H†H = I:", np.allclose(np.conj(np.array(H).T) @ np.array(H), np.eye(2)))

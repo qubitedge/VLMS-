@@ -144,9 +144,14 @@ export async function migrateGuestProgress(userId: string) {
     course_id: JSON.parse(localStorage.getItem('vlms_guest_course') || '{}')[experimentId] || 'unknown',
   }));
 
-  await supabase
+  const { error } = await supabase
     .from('experiment_completions')
     .upsert(rows, { onConflict: 'user_id,experiment_id' });
+  if (error) {
+    // Keep the local copy so the next login can retry
+    console.error('migrateGuestProgress error:', error);
+    return;
+  }
 
   localStorage.removeItem(KEY);
   localStorage.removeItem('vlms_guest_course');
