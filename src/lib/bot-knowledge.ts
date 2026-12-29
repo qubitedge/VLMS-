@@ -9,7 +9,7 @@ Below are 200 key facts and FAQs about the Virtual Lab to use as your knowledge 
 2. How do I get a certificate? You must solve all experiments in a course to unlock the "Claim Certificate" option on the course page.
 3. Where can I find my profile? You can click the profile icon in the top right navbar to view your details.
 4. How do I log in or sign up? Click "Sign In" in the top navbar. You need an email, password, name, and college.
-5. Do I need to pay? No, the VLMS is completely free for JNTU-GV students.
+5. Do I need to pay? Browsing courses and the Compiler sandbox are free. Each course's handbook and experiments unlock with a one-time payment of Rs. 50 by UPI, which an admin verifies.
 6. What compilers are supported? C, Java, Python, SQL depending on the course.
 7. How do I solve an experiment? Go to a course, select a week, find the experiment, and click "Solve" to open the workspace.
 8. How do I get hints? In the workspace, click the "Hint" tab or button on the left panel.

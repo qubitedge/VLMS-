@@ -1,4 +1,4 @@
-import { Course } from "./course-data";
+import type { Course } from "./course-data";
 import { aiM1Experiments } from "./ai-m1-data";
 import { aiM2Experiments } from "./ai-m2-data";
 import { aiM3Experiments } from "./ai-m3-data";

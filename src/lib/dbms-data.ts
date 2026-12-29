@@ -1,6 +1,6 @@
 // lib/dbms-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { dbmsShortNotes } from './dbms-short-notes';
 
 export const dbmsCourse: Course = {

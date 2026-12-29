@@ -119,7 +119,7 @@ export function JavaIsAliveSim() {
           {/* Connectors */}
           {mode === 'join' && isJoined && (
             <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-amber-500 stroke-2 fill-none stroke-dasharray-4 animate-pulse z-0" style={{ strokeDasharray: '4,4' }}>
-              <path d="M 30% 35% L 30% 65%" />
+              <line x1="30%" y1="35%" x2="30%" y2="65%" />
             </svg>
           )}
 

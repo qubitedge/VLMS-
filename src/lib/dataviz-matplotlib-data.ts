@@ -1,6 +1,6 @@
 // src/lib/dataviz-matplotlib-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { datavizMatplotlibShortNotes } from './dataviz-matplotlib-short-notes';
 
 export const datavizMatplotlibCourse: Course = {

@@ -7,9 +7,9 @@ export function JavaParabolaPlotterSim() {
   const [b, setB] = useState<number>(-3);
   const [c, setC] = useState<number>(2);
 
-  const [discriminant, setDiscriminant] = useState(0);
-  const [root1, setRoot1] = useState<string>('');
-  const [root2, setRoot2] = useState<string>('');
+  const [discriminant, setDiscriminant] = useState(1);
+  const [root1, setRoot1] = useState<string>('2.00');
+  const [root2, setRoot2] = useState<string>('1.00');
   const [status, setStatus] = useState({ color: 'text-blue-500', bg: 'bg-blue-50', border: 'border-blue-200', text: '' });
 
   useEffect(() => {

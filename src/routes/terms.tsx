@@ -1,23 +1,7 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { LegalPage } from "./legal";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({
-    meta: [
-      { title: "Terms of Service — VLMS" },
-      { name: "description", content: "Terms of Service and academic sandbox guidelines for Virtual Lab Management System." },
-    ],
-  }),
-  component: TermsRouteComponent,
+  beforeLoad: () => {
+    throw redirect({ to: "/legal", search: { tab: "terms" }, replace: true });
+  },
 });
-
-function TermsRouteComponent() {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    navigate({ to: "/legal", search: { tab: "terms" }, replace: true });
-  }, [navigate]);
-
-  return <LegalPage />;
-}

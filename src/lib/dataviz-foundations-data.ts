@@ -1,4 +1,4 @@
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { datavizFoundationsShortNotes } from './dataviz-foundations-short-notes';
 
 export const datavizFoundationsCourse: Course = {

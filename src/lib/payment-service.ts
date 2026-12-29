@@ -1,5 +1,4 @@
 // src/lib/payment-service.ts
-import { courses } from './course-data';
 import { supabase } from './supabase';
 
 export interface PaymentRequest {
@@ -135,13 +134,12 @@ export function submitPayment(data: {
   userEmail?: string;
   userPhone?: string;
   courseId: string;
-  courseTitle?: string;
+  courseTitle: string;
   utrNumber: string;
   screenshotData: string;
   amount?: number;
 }): PaymentRequest {
   const all = getAllPaymentRequests();
-  const course = courses[data.courseId];
   const config = getPaymentConfig();
 
   const newRequest: PaymentRequest = {
@@ -151,7 +149,7 @@ export function submitPayment(data: {
     userEmail: data.userEmail?.trim(),
     userPhone: data.userPhone?.trim(),
     courseId: data.courseId,
-    courseTitle: data.courseTitle || course?.title || data.courseId,
+    courseTitle: data.courseTitle,
     amount: data.amount ?? config.coursePrice,
     currency: 'INR',
     utrNumber: data.utrNumber.trim(),
@@ -234,15 +232,10 @@ export function isCourseUnlocked(courseId: string, userId?: string | null): bool
     if (hasAccess) return true;
   }
 
-  // Check 3: Also check if there's any approved payment request in this device for this course
-  const myPayments = getAllPaymentRequests();
-  const approved = myPayments.some(
-    p => p.courseId === courseId && p.status === 'approved' &&
-      (!userId || p.userId.trim().toLowerCase() === (userId || '').trim().toLowerCase())
-  );
-  if (approved) return true;
+  // Approving a payment writes an access record, so approved requests are not consulted
+  // here: doing so would keep a course open after an admin revokes it.
 
-  // Check 4: Check if current active user ID has course access stored
+  // Check 3: Check if current active user ID has course access stored
   if (userId) {
     try {
       const userStoreKey = `vlms_user_access_${userId}`;
@@ -370,8 +363,13 @@ export function rejectPayment(paymentId: string, reason: string, reviewedBy = 'A
   target.rejectionReason = reason;
   savePaymentRequests(requests);
 
-  // Revoke if it was accidentally granted
-  revokeAccess(target.userId, target.courseId);
+  // Revoke if it was accidentally granted, unless another approved payment covers the course
+  // (e.g. the student submitted the same payment twice)
+  const paidElsewhere = requests.some(
+    r => r.status === 'approved' && r.courseId === target.courseId &&
+      r.userId.trim().toLowerCase() === target.userId.trim().toLowerCase()
+  );
+  if (!paidElsewhere) revokeAccess(target.userId, target.courseId);
 
   try {
     supabase.from('payment_requests').update({

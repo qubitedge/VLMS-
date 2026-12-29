@@ -447,7 +447,7 @@ export const javaCourse: Course = {
             { question: "Which of the following methods belongs to StringBuffer?", options: ["append()", "insert()", "delete()", "All of the above"], answerIndex: 3 },
             { question: "What is the result? StringBuffer sb = new StringBuffer(\"Java\"); sb.insert(4, \" SE\"); System.out.println(sb);", options: ["JavaSE", "Java SE", "SEJava", "Error"], answerIndex: 1 },
             { question: "Which feature makes StringBuffer suitable for multithreaded environments?", options: ["Immutability", "Synchronization", "Inheritance", "Compilation"], answerIndex: 1 },
-            { question: "What is the output? StringBuffer sb = new StringBuffer(\"Java\"); sb.delete(1,3); System.out.println(sb);", options: ["Ja", "Jva", "Java", "Ja"], answerIndex: 0 },
+            { question: "What is the output? StringBuffer sb = new StringBuffer(\"Java\"); sb.delete(1,3); System.out.println(sb);", options: ["Ja", "Jva", "Java", "av"], answerIndex: 0 },
             { question: "Which class would you choose for repeated concatenation inside a loop?", options: ["String", "StringBuffer", "Character", "Scanner"], answerIndex: 1 },
             { question: "What happens to the original String after calling concat()?", options: ["It changes permanently", "It is deleted", "It remains unchanged unless reassigned", "It becomes mutable"], answerIndex: 2 },
             { question: "Which statement is correct?", options: ["StringBuffer is immutable", "String is mutable", "StringBuffer can be modified without creating new objects", "StringBuffer has no methods"], answerIndex: 2 },

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import Lottie from "lottie-react";
+import { useEffect, useState, lazy, Suspense } from "react";
+
+const Lottie = lazy(() => import("lottie-react"));
 
 export function HeroAnimation() {
   const [animationData, setAnimationData] = useState<any>(null);
@@ -21,11 +22,11 @@ export function HeroAnimation() {
 
   return (
     <div className="relative w-full aspect-square max-w-[500px] mx-auto perspective-1000">
-      <Lottie 
+      <Suspense><Lottie 
         animationData={animationData} 
         loop={true} 
         className="w-full h-full object-contain drop-shadow-[0_0_40px_rgba(0,255,255,0.2)] hover:scale-105 transition-transform duration-700" 
-      />
+      /></Suspense>
     </div>
   );
 }

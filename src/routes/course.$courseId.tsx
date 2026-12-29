@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
+import { use, useState, useMemo, useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { courses } from "@/lib/course-data";
+import type { Course } from "@/lib/course-data";
+import { loadCourse } from "@/lib/course-loader";
 import { ArrowLeft, Book, Code, List, Info, Target, LayoutTemplate, Beaker, MessageSquare, Star, FileText, Download, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorGraphic } from "@/components/ErrorGraphic";
@@ -10,13 +11,36 @@ import { CertificateModal } from "@/components/Certificate";
 import { supabase, awardBadge, getCompletedExperimentsForCourse } from "@/lib/supabase";
 import { isCourseUnlocked, subscribeToPaymentUpdates } from "@/lib/payment-service";
 import { CourseLockedGate } from "@/components/CourseLockedGate";
+import { LEGAL_METADATA } from "@/lib/legal-data";
 export const Route = createFileRoute("/course/$courseId")({
+  // Only warms the cache; CoursePage reads the course through use()
+  loader: async ({ params }) => {
+    await loadCourse(params.courseId);
+  },
   component: CoursePage,
 });
 
 function CoursePage() {
   const { courseId } = Route.useParams();
-  const course = courses[courseId];
+  const course = use(loadCourse(courseId));
+
+  if (!course) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
+        <ErrorGraphic />
+        <h1 className="text-4xl font-bold font-display mt-4">Course Not Found</h1>
+        <p className="text-muted-foreground mt-2 max-w-md">The course you are looking for does not exist in the registry.</p>
+        <Link to="/courses" className="mt-8 inline-flex items-center gap-2 rounded-full bg-cyan px-6 py-2.5 text-sm font-semibold text-cyan-foreground hover:bg-cyan/90 transition-all shadow-lg hover:scale-105">
+          Back to Courses
+        </Link>
+      </div>
+    );
+  }
+
+  return <CourseContent key={courseId} courseId={courseId} course={course} />;
+}
+
+function CourseContent({ courseId, course }: { courseId: string; course: Course }) {
   let inCodeBlock = false;
   let codeLines: string[] = [];
 
@@ -53,23 +77,8 @@ function CoursePage() {
       }
     };
 
-    if (course) {
-      trackSubjectExploration();
-    }
+    trackSubjectExploration();
   }, [course, courseId]);
-
-  if (!course) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-        <ErrorGraphic />
-        <h1 className="text-4xl font-bold font-display mt-4">Course Not Found</h1>
-        <p className="text-muted-foreground mt-2 max-w-md">The course you are looking for does not exist in the registry.</p>
-        <Link to="/courses" className="mt-8 inline-flex items-center gap-2 rounded-full bg-cyan px-6 py-2.5 text-sm font-semibold text-cyan-foreground hover:bg-cyan/90 transition-all shadow-lg hover:scale-105">
-          Back to Courses
-        </Link>
-      </div>
-    );
-  }
 
   const tabs = useMemo(() => {
     const t = [];
@@ -162,6 +171,8 @@ function CoursePage() {
   const allSolved = completionsLoaded &&
     allExperiments.length > 0 &&
     allExperiments.every(exp => solvedExps.has(exp.id));
+  // A guest's solved list spans every course, so count only this course's experiments
+  const solvedCount = allExperiments.filter(exp => solvedExps.has(exp.id)).length;
 
   // Auth / Cert State
   const [showAuth, setShowAuth] = useState(false);
@@ -420,7 +431,7 @@ function CoursePage() {
                     className={`${hasCustomBg ? 'text-blue-600 dark:text-blue-400' : 'text-cyan'} transition-all duration-1000 ease-out`}
                     strokeWidth="8"
                     strokeDasharray={251.2}
-                    strokeDashoffset={251.2 - (251.2 * (allExperiments.length > 0 ? (solvedExps.size / allExperiments.length) : 0))}
+                    strokeDashoffset={251.2 - (251.2 * (allExperiments.length > 0 ? (solvedCount / allExperiments.length) : 0))}
                     strokeLinecap="round"
                     stroke="currentColor"
                     fill="transparent"
@@ -431,13 +442,13 @@ function CoursePage() {
                 </svg>
                 <div className="absolute inset-0 flex items-center justify-center flex-col">
                   <span className="text-2xl font-bold font-display text-foreground">
-                    {Math.round(allExperiments.length > 0 ? (solvedExps.size / allExperiments.length * 100) : 0)}%
+                    {Math.round(allExperiments.length > 0 ? (solvedCount / allExperiments.length * 100) : 0)}%
                   </span>
                 </div>
               </div>
 
               <p className="text-sm text-muted-foreground font-medium">
-                <span className="text-foreground">{solvedExps.size}</span> / {allExperiments.length} Experiments Completed
+                <span className="text-foreground">{solvedCount}</span> / {allExperiments.length} Experiments Completed
               </p>
             </div>
           </div>
@@ -662,7 +673,7 @@ function CoursePage() {
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement('a');
                             a.href = url;
-                            a.download = `${course.title.replace(/\\s+/g, '_')}_Short_Notes.txt`;
+                            a.download = `${course.title.replace(/\s+/g, '_')}_Short_Notes.txt`;
                             document.body.appendChild(a);
                             a.click();
                             document.body.removeChild(a);
@@ -1208,31 +1219,37 @@ function CoursePage() {
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        toast.success("Feedback submitted successfully!", { description: "Thank you for helping us improve." });
-                        (e.target as HTMLFormElement).reset();
-                        setRating(0);
+                        if (!rating) {
+                          toast.error("Please rate the lab before submitting.");
+                          return;
+                        }
+                        // There is no feedback backend, so hand it to the user's mail app
+                        const lines = [...new FormData(e.currentTarget)].map(([k, v]) => `${k}: ${v}`);
+                        const body = [`Rating: ${rating}/5`, ...lines].join("\n");
+                        window.location.href = `mailto:${LEGAL_METADATA.contactEmail}?subject=${encodeURIComponent(`Lab feedback: ${course.title}`)}&body=${encodeURIComponent(body)}`;
+                        toast.success("Feedback opened in your email app", { description: "Press send there to submit it. Thank you for helping us improve." });
                       }}
                       className="space-y-6"
                     >
                       <div className="grid md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Name (Optional)</label>
-                          <input type="text" className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" placeholder="Your name" />
+                          <input name="Name" type="text" className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" placeholder="Your name" />
                         </div>
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Institute / College Name *</label>
-                          <input type="text" required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" placeholder="Your institute" />
+                          <input name="Institute" type="text" required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" placeholder="Your institute" />
                         </div>
                       </div>
 
                       <div className="grid md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Course / Program *</label>
-                          <input type="text" required defaultValue={course.title} className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" />
+                          <input name="Program" type="text" required defaultValue={course.title} className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors" />
                         </div>
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Year of Study *</label>
-                          <select required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
+                          <select name="Year" required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
                             <option value="">Select Year</option>
                             <option value="1">1st Year</option>
                             <option value="2">2nd Year</option>
@@ -1265,7 +1282,7 @@ function CoursePage() {
                           <div className="flex gap-6">
                             {['Yes', 'No', 'Partially'].map(opt => (
                               <label key={`easy-${opt}`} className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                                <input type="radio" name="easy" value={opt} required className="accent-cyan" /> {opt}
+                                <input type="radio" name="Easy to understand" value={opt} required className="accent-cyan" /> {opt}
                               </label>
                             ))}
                           </div>
@@ -1276,7 +1293,7 @@ function CoursePage() {
                           <div className="flex gap-6">
                             {['Yes', 'No', 'Partially'].map(opt => (
                               <label key={`clear-${opt}`} className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                                <input type="radio" name="clear" value={opt} required className="accent-cyan" /> {opt}
+                                <input type="radio" name="Instructions clear" value={opt} required className="accent-cyan" /> {opt}
                               </label>
                             ))}
                           </div>
@@ -1287,7 +1304,7 @@ function CoursePage() {
                           <div className="flex gap-6">
                             {['Yes', 'No', 'Partially'].map(opt => (
                               <label key={`helpful-${opt}`} className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                                <input type="radio" name="helpful" value={opt} required className="accent-cyan" /> {opt}
+                                <input type="radio" name="Helped understanding" value={opt} required className="accent-cyan" /> {opt}
                               </label>
                             ))}
                           </div>
@@ -1297,7 +1314,7 @@ function CoursePage() {
                       <div className="grid md:grid-cols-2 gap-6 pt-4 border-t border-border/50">
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Which experiment did you find most useful? *</label>
-                          <select required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
+                          <select name="Most useful" required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
                             <option value="">Select Experiment</option>
                             {course.weeks.flatMap(w => w.experiments).map(exp => (
                               <option key={`useful-${exp.id}`} value={exp.id}>{exp.title}</option>
@@ -1306,7 +1323,7 @@ function CoursePage() {
                         </div>
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-foreground">Which experiment needs improvement? *</label>
-                          <select required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
+                          <select name="Needs improvement" required className="w-full bg-background border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cyan transition-colors text-foreground">
                             <option value="">Select Experiment</option>
                             {course.weeks.flatMap(w => w.experiments).map(exp => (
                               <option key={`improve-${exp.id}`} value={exp.id}>{exp.title}</option>
@@ -1317,7 +1334,7 @@ function CoursePage() {
 
                       <div className="space-y-2 pt-2">
                         <label className="text-sm font-medium text-foreground">Suggestions or Comments</label>
-                        <textarea rows={4} className="w-full bg-background border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-cyan transition-colors resize-none" placeholder="Share your thoughts..."></textarea>
+                        <textarea name="Comments" rows={4} className="w-full bg-background border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-cyan transition-colors resize-none" placeholder="Share your thoughts..."></textarea>
                       </div>
 
                       <div className="pt-4">

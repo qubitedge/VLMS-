@@ -9,7 +9,6 @@ import {
   isCourseUnlocked,
   type PaymentRequest,
 } from "@/lib/payment-service";
-import { courses } from "@/lib/course-data";
 import {
   Clock,
   CheckCircle2,
@@ -28,9 +27,9 @@ import {
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/verification")({
-  validateSearch: (search: Record<string, unknown>) => {
+  validateSearch: (search: Record<string, unknown>): { id?: string } => {
     return {
-      id: typeof search.id === "string" ? search.id : "",
+      id: typeof search.id === "string" ? search.id : undefined,
     };
   },
   component: VerificationPage,
@@ -207,7 +206,8 @@ function VerificationPage() {
 
                     <div className="mt-4 pt-3 border-t border-emerald-500/20 flex flex-wrap gap-2">
                       <Link
-                        to={`/course/${activeRequest.courseId}`}
+                        to="/course/$courseId"
+                        params={{ courseId: activeRequest.courseId }}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-all shadow-md shadow-emerald-500/20"
                       >
                         <BookOpen className="size-4" />

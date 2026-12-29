@@ -1,6 +1,6 @@
 // lib/classical-mech-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { classicalMechShortNotes } from './classical-mech-short-notes';
 
 export const classicalMechCourse: Course = {

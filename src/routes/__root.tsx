@@ -114,6 +114,7 @@ function ProfileNav() {
   useEffect(() => {
     // Helper function to fetch the user's custom database profile info
     const fetchUserProfile = async (userId: string) => {
+      setIsLoggedIn(true); // the session decides this, even if the profile row is missing
       try {
         const { data, error } = await supabase
           .from('profiles')
@@ -123,7 +124,6 @@ function ProfileNav() {
 
         if (data && data.name) {
           setName(data.name);
-          setIsLoggedIn(true);
         } else if (error) {
           console.error("Error loading user profile records:", error);
         }
@@ -274,7 +274,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
   const hideBot = location.pathname.startsWith('/course/') || location.pathname.startsWith('/workspace');
-  const isQuantumCourse = location.pathname.includes('/course/foundations-of-quantum-computing') || location.pathname.includes('/course/quantum-computing-using-qiskit-lab') || location.pathname.includes('/workspace?exp=qc-') || location.pathname.includes('/workspace?exp=qk-');
+  const isQuantumCourse = location.pathname.includes('/course/foundations-of-quantum-computing') || location.pathname.includes('/course/quantum-computing-using-qiskit-lab') || location.href.includes('/workspace?exp=qc-') || location.href.includes('/workspace?exp=qk-');
   const isDbmsCourse = location.pathname.includes('/course/dbms');
   const hasCustomBg = isQuantumCourse || isDbmsCourse;
   const hideFooter = location.pathname === '/' || location.pathname.startsWith('/workspace');

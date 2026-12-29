@@ -116,7 +116,7 @@ export const pythonExercise9: Week = {
             { question: "What is the output?", options: ["File automatically closes after block execution", "File remains open forever", "Syntax Error", "File gets deleted"], answerIndex: 0 },
             { question: "Which mode does NOT overwrite existing content?", options: ["'w'", "'r+'", "'a'", "'r'"], answerIndex: 2 },
             { question: "What kind of files can Python handle?", options: ["Text files only", "Binary files only", "Both text and binary files", "Database files only"], answerIndex: 2 },
-            { question: "Which of the following is a context manager example?", options: ["", "", "", ""], answerIndex: 1 },
+            { question: "Which of the following is a context manager example?", options: ["f = open('data.txt')", "with open('data.txt') as f:", "import data", "def open_file():"], answerIndex: 1 },
             { question: "What is a potential issue if close() is not called?", options: ["Faster execution", "Memory leaks", "More storage space", "Better security"], answerIndex: 1 },
             { question: "Which statement about readlines() is TRUE?", options: ["Returns a string", "Returns a tuple", "Returns a list of lines", "Returns a dictionary"], answerIndex: 2 },
             { question: "Which file handling practice is considered best?", options: ["Never close files", "Always use global variables", "Use the with statement whenever possible", "Open the same file repeatedly without closing"], answerIndex: 2 },

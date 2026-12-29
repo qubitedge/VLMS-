@@ -59,6 +59,10 @@ export function PostSolveAuthModal({ isOpen, experimentId, onSkip, onAuthenticat
       });
       if (authError) throw new Error(authError.message);
       if (!data.user) throw new Error('Sign-up failed. Please try again.');
+      if (!data.session) {
+        setMode('login');
+        throw new Error('Account created! Open the confirmation link we emailed you, then sign in here.');
+      }
       onAuthenticated(data.user.id);
     } catch (err: any) {
       setError(err.message || 'Sign-up failed.');

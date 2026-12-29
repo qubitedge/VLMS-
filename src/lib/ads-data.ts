@@ -1,6 +1,6 @@
 // lib/ads-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { adsShortNotes } from './ads-short-notes';
 
 export const adsCourse: Course = {

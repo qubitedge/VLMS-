@@ -1,7 +1,7 @@
 // src/lib/course-utils.ts
 
 import { supabase } from './supabase';
-import { courses } from './course-data';
+import { courseIndex } from './course-index';
 
 export interface CompletedCourse {
   courseId: string;
@@ -44,11 +44,9 @@ export async function getCompletedCourses(userId: string): Promise<CompletedCour
   const completedCourses: CompletedCourse[] = [];
 
   // Check each course against the course data
-  for (const [courseId, course] of Object.entries(courses)) {
+  for (const [courseId, course] of Object.entries(courseIndex)) {
     // Calculate total experiments in this course
-    const totalExperiments = course.weeks.reduce(
-      (sum: number, week: any) => sum + week.experiments.length, 0
-    );
+    const totalExperiments = course.experiments.length;
 
     const completionData = courseCompletions[courseId];
     if (completionData) {

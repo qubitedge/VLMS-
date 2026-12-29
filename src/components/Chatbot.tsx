@@ -1,7 +1,9 @@
-import { useState, useRef, useEffect } from "react";
-import Lottie from "lottie-react";
+import { useState, useRef, useEffect, lazy, Suspense } from "react";
+
 import { Send, X, Bot, User, Loader2 } from "lucide-react";
-import { botKnowledgeBase } from "@/lib/bot-knowledge";
+import { askAssistant } from "@/lib/api/chat.functions";
+
+const Lottie = lazy(() => import("lottie-react"));
 
 type Message = {
   role: "user" | "assistant" | "system";
@@ -47,38 +49,12 @@ export function Chatbot() {
     setIsLoading(true);
 
     try {
-      const apiKey = import.meta.env.VITE_GROQ_API_KEY;
-      
-      if (!apiKey) {
-        throw new Error("API key not configured");
-      }
-
-      // Build the prompt context
-      const apiMessages = [
-        { role: "system", content: botKnowledgeBase },
-        ...newMessages.map(m => ({ role: m.role, content: m.content }))
-      ];
-
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
-          messages: apiMessages,
-          temperature: 0.5,
-          max_tokens: 1024
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch from Groq API");
-      }
-
-      const data = await response.json();
-      const botReply = data.choices[0]?.message?.content || "I'm sorry, I encountered an error.";
+      // Skip the canned greeting; send only the recent conversation
+      const history = newMessages.slice(1).slice(-10).map(m => ({
+        role: m.role === "user" ? ("user" as const) : ("assistant" as const),
+        content: m.content,
+      }));
+      const { reply: botReply } = await askAssistant({ data: { messages: history } });
 
       setMessages(prev => [...prev, { role: "assistant", content: botReply }]);
     } catch (error) {
@@ -100,7 +76,7 @@ export function Chatbot() {
         >
           {lottieData ? (
             <div className="w-48 h-48 drop-shadow-2xl">
-              <Lottie animationData={lottieData} loop={true} />
+              <Suspense><Lottie animationData={lottieData} loop={true} /></Suspense>
             </div>
           ) : (
             <div className="w-16 h-16 rounded-full bg-cyan text-cyan-foreground shadow-2xl flex items-center justify-center">
@@ -120,7 +96,7 @@ export function Chatbot() {
               <div className="size-10 rounded-full bg-cyan/20 overflow-hidden flex items-center justify-center">
                 {lottieData ? (
                   <div className="w-14 h-14 -mt-1">
-                    <Lottie animationData={lottieData} loop={true} />
+                    <Suspense><Lottie animationData={lottieData} loop={true} /></Suspense>
                   </div>
                 ) : (
                   <Bot className="size-5 text-cyan" />
@@ -182,6 +158,7 @@ export function Chatbot() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                maxLength={2000}
                 placeholder="Ask me anything about VLMS..."
                 className="w-full bg-secondary/50 border border-border rounded-full pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-cyan focus:ring-1 focus:ring-cyan transition-all"
                 disabled={isLoading}

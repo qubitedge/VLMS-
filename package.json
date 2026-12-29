@@ -9,7 +9,11 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "course-index": "node scripts/course-index.mjs",
+    "test": "node scripts/course-index.mjs --check && node scripts/run-result.test.ts && node scripts/payment-service.test.mjs && node scripts/chat-limits.test.ts && node scripts/labs.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

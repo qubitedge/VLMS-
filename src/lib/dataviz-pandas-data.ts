@@ -1,6 +1,6 @@
 // src/lib/dataviz-pandas-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { datavizPandasShortNotes } from './dataviz-pandas-short-notes';
 
 export const datavizPandasCourse: Course = {

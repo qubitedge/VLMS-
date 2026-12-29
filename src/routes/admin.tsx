@@ -16,7 +16,7 @@ import {
   type CourseAccess,
   type PaymentConfig,
 } from "@/lib/payment-service";
-import { courses } from "@/lib/course-data";
+import { courseIndex as courses } from "@/lib/course-index";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -113,7 +113,7 @@ function AdminPage() {
       toast.success("Welcome back, Administrator!");
     } else {
       setPasscodeError(true);
-      toast.error("Invalid passcode. Use default: admin123");
+      toast.error("Invalid passcode.");
     }
   };
 
@@ -214,14 +214,14 @@ function AdminPage() {
                   setPasscode(e.target.value);
                   setPasscodeError(false);
                 }}
-                placeholder="Enter passcode (default: admin123)"
+                placeholder="Enter passcode"
                 className={`w-full px-4 py-3 rounded-xl border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-cyan ${
                   passcodeError ? "border-red-500" : "border-border"
                 }`}
               />
               {passcodeError && (
                 <p className="text-xs text-red-500 mt-1">
-                  Incorrect passcode. Hint: admin123
+                  Incorrect passcode.
                 </p>
               )}
             </div>

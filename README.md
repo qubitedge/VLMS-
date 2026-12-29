@@ -62,7 +62,7 @@ Make sure you have Node.js and `npm` (or `bun`/`pnpm`) installed.
    ```env
    VITE_SUPABASE_URL=your_supabase_url
    VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-   VITE_GROQ_API_KEY=your_groq_api_key
+   GROQ_API_KEY=your_groq_api_key
    ```
 
 4. **Run the Development Server:**

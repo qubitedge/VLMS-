@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import Lottie from "lottie-react";
+import { useEffect, useState, lazy, Suspense } from "react";
+
+const Lottie = lazy(() => import("lottie-react"));
 
 export function ErrorGraphic() {
   const [animationData, setAnimationData] = useState<any>(null);
@@ -16,10 +17,10 @@ export function ErrorGraphic() {
   }
 
   return (
-    <Lottie 
+    <Suspense><Lottie 
       animationData={animationData} 
       loop={true} 
       className="w-72 h-auto mb-2 opacity-90" 
-    />
+    /></Suspense>
   );
 }

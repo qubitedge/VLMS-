@@ -1,7 +1,7 @@
 // src/routes/payment.tsx
 import { useState, useEffect, useId } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { courses } from "@/lib/course-data";
+import { courseIndex as courses } from "@/lib/course-index";
 import {
   getPaymentConfig,
   submitPayment,
@@ -28,13 +28,29 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/payment")({
-  validateSearch: (search: Record<string, unknown>) => {
+  validateSearch: (search: Record<string, unknown>): { course?: string } => {
     return {
-      course: typeof search.course === "string" ? search.course : "",
+      course: typeof search.course === "string" ? search.course : undefined,
     };
   },
   component: PaymentPage,
 });
+
+// Requests live in localStorage (~5 MB in total), so a raw phone screenshot can make the
+// submission fail after the student has already paid. Downscale it first.
+async function shrinkImage(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // JPEG has no transparency
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.7);
+}
 
 function PaymentPage() {
   const { course: searchCourse } = Route.useSearch();
@@ -47,7 +63,7 @@ function PaymentPage() {
   const [selectedCourseId, setSelectedCourseId] = useState(initialCourse);
 
   const selectedCourse = courses[selectedCourseId];
-  const experimentsCount = selectedCourse?.weeks?.flatMap((w) => w.experiments).length || 0;
+  const experimentsCount = selectedCourse?.experiments.length || 0;
 
   // Form states
   const [studentId, setStudentId] = useState("");
@@ -109,7 +125,7 @@ function PaymentPage() {
   };
 
   // Handle screenshot image upload and base64 conversion
-  const handleImageUpload = (file: File) => {
+  const handleImageUpload = async (file: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please upload an image file (JPG, PNG, WEBP)");
@@ -121,13 +137,13 @@ function PaymentPage() {
     }
 
     setScreenshotFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result as string;
-      setScreenshotData(result);
+    try {
+      setScreenshotData(await shrinkImage(file));
       toast.success("Payment screenshot uploaded!");
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setScreenshotFileName("");
+      toast.error("Could not read that image. Please try a JPG or PNG screenshot.");
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -195,7 +211,8 @@ function PaymentPage() {
       {/* Back button */}
       <div className="mb-6 flex items-center justify-between">
         <Link
-          to={selectedCourseId ? `/course/${selectedCourseId}` : "/courses"}
+          to="/course/$courseId"
+          params={{ courseId: selectedCourseId }}
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="size-4" />
@@ -240,7 +257,8 @@ function PaymentPage() {
             </div>
           </div>
           <Link
-            to={`/course/${selectedCourseId}`}
+            to="/course/$courseId"
+            params={{ courseId: selectedCourseId }}
             className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-colors"
           >
             Go to Course
@@ -274,7 +292,7 @@ function PaymentPage() {
                 <div className="flex justify-between">
                   <span>Curricular Scope:</span>
                   <span className="font-semibold text-foreground">
-                    {selectedCourse.weeks?.length || 0} Modules / Units
+                    {selectedCourse.modules} Modules / Units
                   </span>
                 </div>
                 <div className="flex justify-between">

@@ -1,136 +1,146 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { use, useState, useEffect, useRef, useMemo, lazy, Suspense } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Play, Save, RotateCcw, CheckCircle2, Terminal, ArrowLeft, Lightbulb, Beaker, HelpCircle, Database, Book, Volume2, Square, Sparkles, ExternalLink, Cpu, PanelLeftClose, PanelLeftOpen, Download, Code2, ChevronLeft, ChevronRight, Check, Lock } from "lucide-react";
-import { courses } from "@/lib/course-data";
+import type { Course } from "@/lib/course-data";
+import { courseIdOfExperiment, loadCourse } from "@/lib/course-loader";
 import { isCourseUnlocked, subscribeToPaymentUpdates } from "@/lib/payment-service";
 import Editor from "@monaco-editor/react";
 import { toast } from "sonner";
 import { supabase, awardBadge, markExperimentComplete, migrateGuestProgress, getQuestionsForExperiment} from "@/lib/supabase";
-import { MemoryManagerSim } from "@/components/simulations/MemoryManagerSim";
-import { MirrorPortalSim } from "@/components/simulations/MirrorPortalSim";
-import { LinearSearchSim } from "@/components/simulations/LinearSearchSim";
-import { BinarySearchSim } from "@/components/simulations/BinarySearchSim";
-import { BubbleSortSim } from "@/components/simulations/BubbleSortSim";
-import { SelectionSortSim } from "@/components/simulations/SelectionSortSim";
-import { InsertionSortSim } from "@/components/simulations/InsertionSortSim";
-import { LinkedCityCampaign } from "@/components/simulations/LinkedCityCampaign";
-import { StackTowerCampaign } from "@/components/simulations/StackTowerCampaign";
-import { TransitDistrictCampaign } from "@/components/simulations/TransitDistrictCampaign";
-import { IntelligenceCenterCampaign } from "@/components/simulations/IntelligenceCenterCampaign";
-import { CommandTreeCampaign } from "@/components/simulations/CommandTreeCampaign";
-import { DataVaultCampaign } from "@/components/simulations/DataVaultCampaign";
-import { GenesisTerminalCampaign } from "@/components/simulations/GenesisTerminalCampaign";
-import { AlgorithmForestCampaign } from "@/components/simulations/AlgorithmForestCampaign";
-import { ExpressionLaboratoryCampaign } from "@/components/simulations/ExpressionLaboratoryCampaign";
-import { DecisionKingdomCampaign } from "@/components/simulations/DecisionKingdomCampaign";
-import { TimeLoopValleyCampaign } from "@/components/simulations/TimeLoopValleyCampaign";
-import { ArrayWarehouseDistrictCampaign } from "@/components/simulations/ArrayWarehouseDistrictCampaign";
-import { MatrixCitadelCampaign } from "@/components/simulations/MatrixCitadelCampaign";
-import { MemoryNexusCampaign } from "@/components/simulations/MemoryNexusCampaign";
-import { DataArchitectDistrictCampaign } from "@/components/simulations/DataArchitectDistrictCampaign";
-import { FunctionTempleCampaign } from "@/components/simulations/FunctionTempleCampaign";
-import { RecursiveCavernsCampaign } from "@/components/simulations/RecursiveCavernsCampaign";
-import { PointerDimensionCampaign } from "@/components/simulations/PointerDimensionCampaign";
-import { ArchiveKingdomCampaign } from "@/components/simulations/ArchiveKingdomCampaign";
-import { DataDetectiveLabCampaign } from "@/components/simulations/DataDetectiveLabCampaign";
-import { DataCleaningLabCampaign } from "@/components/simulations/DataCleaningLabCampaign";
-import { SimilarityLabCampaign } from "@/components/simulations/SimilarityLabCampaign";
-import { DecisionLabCampaign } from "@/components/simulations/DecisionLabCampaign";
-import { PredictionLabCampaign } from "@/components/simulations/PredictionLabCampaign";
-import { EnsembleIntelligenceLabCampaign } from "@/components/simulations/EnsembleIntelligenceLabCampaign";
-import { ProbabilityLabCampaign } from "@/components/simulations/ProbabilityLabCampaign";
-import { BoundaryLabCampaign } from "@/components/simulations/BoundaryLabCampaign";
-import { SimpleRegressionLabCampaign } from "@/components/simulations/SimpleRegressionLabCampaign";
-import { ClassificationLabCampaign } from "@/components/simulations/ClassificationLabCampaign";
-import { NeuralNetworkLabCampaign } from "@/components/simulations/NeuralNetworkLabCampaign";
-import { CustomerSegmentationLabCampaign } from "@/components/simulations/CustomerSegmentationLabCampaign";
-import { MembershipIntelligenceLabCampaign } from "@/components/simulations/MembershipIntelligenceLabCampaign";
-import { HiddenPatternLabCampaign } from "@/components/simulations/HiddenPatternLabCampaign";
-import { DBMSConstraintsSim } from "@/components/simulations/DBMSConstraintsSim";
-import { DBMSSubqueriesSim } from "@/components/simulations/DBMSSubqueriesSim";
-import { DBMSQueryquestSim } from "@/components/simulations/DBMSQueryquestSim";
-import { DBMSDatacitySim } from "@/components/simulations/DBMSDatacitySim";
-import { PLSQLQuestSim } from "@/components/simulations/PLSQLQuestSim";
-import { LogicKingdomSim } from "@/components/simulations/LogicKingdomSim";
-import { LoopVerseSim } from "@/components/simulations/LoopVerseSim";
-import { PLSQLCommandCenterSim } from "@/components/simulations/PLSQLCommandCenterSim";
-import { SQLKingdomSim } from "@/components/simulations/SQLKingdomSim";
-import { CursorQuestSim } from "@/components/simulations/CursorQuestSim";
-import { TriggerCitySim } from "@/components/simulations/TriggerCitySim";
-import { DataKingdomSim } from "@/components/simulations/DataKingdomSim";
-import { JDBCOdysseySim } from "@/components/simulations/JDBCOdysseySim";
-import { SQLDefenseAcademySim } from "@/components/simulations/SQLDefenseAcademySim";
-import { DatabaseAssassinSim } from "@/components/simulations/DatabaseAssassinSim";
-import { AVLTreeSim } from "@/components/simulations/AVLTreeSim";
-import { AVLDeletionSim } from "@/components/simulations/AVLDeletionSim";
-import { RedBlackSim } from "@/components/simulations/RedBlackSim";
-import { BTreeSim } from "@/components/simulations/BTreeSim";
-import { PythonInterpreterCampaign } from "@/components/simulations/PythonInterpreterCampaign";
-import { PythonDataTypesPlayground } from "@/components/simulations/PythonDataTypesPlayground";
-import { PythonInputOutputPlayground } from "@/components/simulations/PythonInputOutputPlayground";
-import { PythonConditionalsPlayground } from "@/components/simulations/PythonConditionalsPlayground";
-import { PythonLoopsPlayground } from "@/components/simulations/PythonLoopsPlayground";
-import { PythonFunctionsPlayground } from "@/components/simulations/PythonFunctionsPlayground";
-import { PythonStringsPlayground } from "@/components/simulations/PythonStringsPlayground";
-import { PythonCollectionsPlayground } from "@/components/simulations/PythonCollectionsPlayground";
-import { PythonFileHandlingPlayground } from "@/components/simulations/PythonFileHandlingPlayground";
-import { PythonExceptionHandlingPlayground } from "@/components/simulations/PythonExceptionHandlingPlayground";
-import { PythonModulesPlayground } from "@/components/simulations/PythonModulesPlayground";
-import { PythonOOPPlayground } from "@/components/simulations/PythonOOPPlayground";
-import { PythonInheritancePlayground } from "@/components/simulations/PythonInheritancePlayground";
-import { PythonDataAnalysisPlayground } from "@/components/simulations/PythonDataAnalysisPlayground";
-import { PythonGradeManagementPlayground } from "@/components/simulations/PythonGradeManagementPlayground";
-import { BurgerOrderCampaign } from "@/components/simulations/BurgerOrderCampaign";
-import { TrafficSignalCampaign } from "@/components/simulations/TrafficSignalCampaign";
-import { BPlusTreeSim } from "@/components/simulations/BPlusTreeSim";
-import { SegmentTreeSim } from "@/components/simulations/SegmentTreeSim";
-import { FenwickCitySim } from "@/components/simulations/FenwickCitySim";
-import { HeapCitySim } from "@/components/simulations/HeapCitySim";
-import { UnionVerseSim } from "@/components/simulations/UnionVerseSim";
-import { HashCitySim } from "@/components/simulations/HashCitySim";
-import { CuckooKingdomSim } from "@/components/simulations/CuckooKingdomSim";
-import { TrieSim } from "@/components/simulations/TrieSim";
-import { PathfinderSim } from "@/components/simulations/PathfinderSim";
-import { BellmanFordSim } from "@/components/simulations/BellmanFordSim";
-import { KruskalSim } from "@/components/simulations/KruskalSim";
-import { PrimAlgorithmSim } from "@/components/simulations/PrimSim";
-import { GraphRaidersSim } from "@/components/simulations/GraphRaidersSim";
-import { JavaMemoryInspectorSim } from "@/components/simulations/JavaMemoryInspectorSim";
-import { JavaParabolaPlotterSim } from "@/components/simulations/JavaParabolaPlotterSim";
-import { JavaBinarySearchSim } from "@/components/simulations/JavaBinarySearchSim";
-import { JavaBubbleSortSim } from "@/components/simulations/JavaBubbleSortSim";
-import { JavaStringBufferSim } from "@/components/simulations/JavaStringBufferSim";
-import { JavaBlueprintFactorySim } from "@/components/simulations/JavaBlueprintFactorySim";
-import { JavaMethodDispatcherSim } from "@/components/simulations/JavaMethodDispatcherSim";
-import { JavaObjectAssemblySim } from "@/components/simulations/JavaObjectAssemblySim";
-import { JavaConstructorSelectorSim } from "@/components/simulations/JavaConstructorSelectorSim";
-import { JavaFamilyTreeSim } from "@/components/simulations/JavaFamilyTreeSim";
-import { JavaInheritanceChainSim } from "@/components/simulations/JavaInheritanceChainSim";
-import { JavaShapeFactorySim } from "@/components/simulations/JavaShapeFactorySim";
-import { JavaTryCatchSim } from "@/components/simulations/JavaTryCatchSim";
-import { JavaMultipleCatchSim } from "@/components/simulations/JavaMultipleCatchSim";
-import { JavaThrowsSim } from "@/components/simulations/JavaThrowsSim";
-import { JavaThreadLifecycleSim } from "@/components/simulations/JavaThreadLifecycleSim";
-import { JavaRunnableSim } from "@/components/simulations/JavaRunnableSim";
-import { JavaThreadPrioritySim } from "@/components/simulations/JavaThreadPrioritySim";
-import { JavaThreadSyncSim } from "@/components/simulations/JavaThreadSyncSim";
-import { JavaIsAliveSim } from "@/components/simulations/JavaIsAliveSim";
-import { JavaInterruptSim } from "@/components/simulations/JavaInterruptSim";
-import { JavaDaemonSim } from "@/components/simulations/JavaDaemonSim";
-import { JavaProducerConsumerSim } from "@/components/simulations/JavaProducerConsumerSim";
-import { JavaPackageSim } from "@/components/simulations/JavaPackageSim";
-import { JavaFXLabelImageSim } from "@/components/simulations/JavaFXLabelImageSim";
-import { JavaFXTipCalcSim } from "@/components/simulations/JavaFXTipCalcSim";
-import { JavaJDBCConnectSim } from "@/components/simulations/JavaJDBCConnectSim";
-import { JavaJDBCInsertSim } from "@/components/simulations/JavaJDBCInsertSim";
-import { JavaJDBCDeleteSim } from "@/components/simulations/JavaJDBCDeleteSim";
 import { PostSolveAuthModal } from '@/components/PostSolveAuthModal';
 import { markGuestSolved } from '@/lib/guestProgress';
 import { formatRunResult } from '@/lib/run-result';
-import { QuantumWorkspace } from "@/components/QuantumWorkspace";
-import { BlochSphereSandbox } from "@/components/quantum/BlochSphereSandbox";
-import { BB84QkdSimulator } from "@/components/quantum/BB84QkdSimulator";
-import { RabiJaynesCummingsSim } from "@/components/quantum/RabiJaynesCummingsSim";
+
+// Each simulation is its own chunk: students only download the one they open
+const MemoryManagerSim = lazy(() => import("@/components/simulations/MemoryManagerSim").then((m) => ({ default: m.MemoryManagerSim })));
+const MirrorPortalSim = lazy(() => import("@/components/simulations/MirrorPortalSim").then((m) => ({ default: m.MirrorPortalSim })));
+const LinearSearchSim = lazy(() => import("@/components/simulations/LinearSearchSim").then((m) => ({ default: m.LinearSearchSim })));
+const BinarySearchSim = lazy(() => import("@/components/simulations/BinarySearchSim").then((m) => ({ default: m.BinarySearchSim })));
+const BubbleSortSim = lazy(() => import("@/components/simulations/BubbleSortSim").then((m) => ({ default: m.BubbleSortSim })));
+const SelectionSortSim = lazy(() => import("@/components/simulations/SelectionSortSim").then((m) => ({ default: m.SelectionSortSim })));
+const InsertionSortSim = lazy(() => import("@/components/simulations/InsertionSortSim").then((m) => ({ default: m.InsertionSortSim })));
+const LinkedCityCampaign = lazy(() => import("@/components/simulations/LinkedCityCampaign").then((m) => ({ default: m.LinkedCityCampaign })));
+const StackTowerCampaign = lazy(() => import("@/components/simulations/StackTowerCampaign").then((m) => ({ default: m.StackTowerCampaign })));
+const TransitDistrictCampaign = lazy(() => import("@/components/simulations/TransitDistrictCampaign").then((m) => ({ default: m.TransitDistrictCampaign })));
+const IntelligenceCenterCampaign = lazy(() => import("@/components/simulations/IntelligenceCenterCampaign").then((m) => ({ default: m.IntelligenceCenterCampaign })));
+const CommandTreeCampaign = lazy(() => import("@/components/simulations/CommandTreeCampaign").then((m) => ({ default: m.CommandTreeCampaign })));
+const DataVaultCampaign = lazy(() => import("@/components/simulations/DataVaultCampaign").then((m) => ({ default: m.DataVaultCampaign })));
+const GenesisTerminalCampaign = lazy(() => import("@/components/simulations/GenesisTerminalCampaign").then((m) => ({ default: m.GenesisTerminalCampaign })));
+const AlgorithmForestCampaign = lazy(() => import("@/components/simulations/AlgorithmForestCampaign").then((m) => ({ default: m.AlgorithmForestCampaign })));
+const ExpressionLaboratoryCampaign = lazy(() => import("@/components/simulations/ExpressionLaboratoryCampaign").then((m) => ({ default: m.ExpressionLaboratoryCampaign })));
+const DecisionKingdomCampaign = lazy(() => import("@/components/simulations/DecisionKingdomCampaign").then((m) => ({ default: m.DecisionKingdomCampaign })));
+const TimeLoopValleyCampaign = lazy(() => import("@/components/simulations/TimeLoopValleyCampaign").then((m) => ({ default: m.TimeLoopValleyCampaign })));
+const ArrayWarehouseDistrictCampaign = lazy(() => import("@/components/simulations/ArrayWarehouseDistrictCampaign").then((m) => ({ default: m.ArrayWarehouseDistrictCampaign })));
+const MatrixCitadelCampaign = lazy(() => import("@/components/simulations/MatrixCitadelCampaign").then((m) => ({ default: m.MatrixCitadelCampaign })));
+const MemoryNexusCampaign = lazy(() => import("@/components/simulations/MemoryNexusCampaign").then((m) => ({ default: m.MemoryNexusCampaign })));
+const DataArchitectDistrictCampaign = lazy(() => import("@/components/simulations/DataArchitectDistrictCampaign").then((m) => ({ default: m.DataArchitectDistrictCampaign })));
+const FunctionTempleCampaign = lazy(() => import("@/components/simulations/FunctionTempleCampaign").then((m) => ({ default: m.FunctionTempleCampaign })));
+const RecursiveCavernsCampaign = lazy(() => import("@/components/simulations/RecursiveCavernsCampaign").then((m) => ({ default: m.RecursiveCavernsCampaign })));
+const PointerDimensionCampaign = lazy(() => import("@/components/simulations/PointerDimensionCampaign").then((m) => ({ default: m.PointerDimensionCampaign })));
+const ArchiveKingdomCampaign = lazy(() => import("@/components/simulations/ArchiveKingdomCampaign").then((m) => ({ default: m.ArchiveKingdomCampaign })));
+const DataDetectiveLabCampaign = lazy(() => import("@/components/simulations/DataDetectiveLabCampaign").then((m) => ({ default: m.DataDetectiveLabCampaign })));
+const DataCleaningLabCampaign = lazy(() => import("@/components/simulations/DataCleaningLabCampaign").then((m) => ({ default: m.DataCleaningLabCampaign })));
+const SimilarityLabCampaign = lazy(() => import("@/components/simulations/SimilarityLabCampaign").then((m) => ({ default: m.SimilarityLabCampaign })));
+const DecisionLabCampaign = lazy(() => import("@/components/simulations/DecisionLabCampaign").then((m) => ({ default: m.DecisionLabCampaign })));
+const PredictionLabCampaign = lazy(() => import("@/components/simulations/PredictionLabCampaign").then((m) => ({ default: m.PredictionLabCampaign })));
+const EnsembleIntelligenceLabCampaign = lazy(() => import("@/components/simulations/EnsembleIntelligenceLabCampaign").then((m) => ({ default: m.EnsembleIntelligenceLabCampaign })));
+const ProbabilityLabCampaign = lazy(() => import("@/components/simulations/ProbabilityLabCampaign").then((m) => ({ default: m.ProbabilityLabCampaign })));
+const BoundaryLabCampaign = lazy(() => import("@/components/simulations/BoundaryLabCampaign").then((m) => ({ default: m.BoundaryLabCampaign })));
+const SimpleRegressionLabCampaign = lazy(() => import("@/components/simulations/SimpleRegressionLabCampaign").then((m) => ({ default: m.SimpleRegressionLabCampaign })));
+const ClassificationLabCampaign = lazy(() => import("@/components/simulations/ClassificationLabCampaign").then((m) => ({ default: m.ClassificationLabCampaign })));
+const NeuralNetworkLabCampaign = lazy(() => import("@/components/simulations/NeuralNetworkLabCampaign").then((m) => ({ default: m.NeuralNetworkLabCampaign })));
+const CustomerSegmentationLabCampaign = lazy(() => import("@/components/simulations/CustomerSegmentationLabCampaign").then((m) => ({ default: m.CustomerSegmentationLabCampaign })));
+const MembershipIntelligenceLabCampaign = lazy(() => import("@/components/simulations/MembershipIntelligenceLabCampaign").then((m) => ({ default: m.MembershipIntelligenceLabCampaign })));
+const HiddenPatternLabCampaign = lazy(() => import("@/components/simulations/HiddenPatternLabCampaign").then((m) => ({ default: m.HiddenPatternLabCampaign })));
+const DBMSConstraintsSim = lazy(() => import("@/components/simulations/DBMSConstraintsSim").then((m) => ({ default: m.DBMSConstraintsSim })));
+const DBMSSubqueriesSim = lazy(() => import("@/components/simulations/DBMSSubqueriesSim").then((m) => ({ default: m.DBMSSubqueriesSim })));
+const DBMSQueryquestSim = lazy(() => import("@/components/simulations/DBMSQueryquestSim").then((m) => ({ default: m.DBMSQueryquestSim })));
+const DBMSDatacitySim = lazy(() => import("@/components/simulations/DBMSDatacitySim").then((m) => ({ default: m.DBMSDatacitySim })));
+const PLSQLQuestSim = lazy(() => import("@/components/simulations/PLSQLQuestSim").then((m) => ({ default: m.PLSQLQuestSim })));
+const LogicKingdomSim = lazy(() => import("@/components/simulations/LogicKingdomSim").then((m) => ({ default: m.LogicKingdomSim })));
+const LoopVerseSim = lazy(() => import("@/components/simulations/LoopVerseSim").then((m) => ({ default: m.LoopVerseSim })));
+const PLSQLCommandCenterSim = lazy(() => import("@/components/simulations/PLSQLCommandCenterSim").then((m) => ({ default: m.PLSQLCommandCenterSim })));
+const SQLKingdomSim = lazy(() => import("@/components/simulations/SQLKingdomSim").then((m) => ({ default: m.SQLKingdomSim })));
+const CursorQuestSim = lazy(() => import("@/components/simulations/CursorQuestSim").then((m) => ({ default: m.CursorQuestSim })));
+const TriggerCitySim = lazy(() => import("@/components/simulations/TriggerCitySim").then((m) => ({ default: m.TriggerCitySim })));
+const DataKingdomSim = lazy(() => import("@/components/simulations/DataKingdomSim").then((m) => ({ default: m.DataKingdomSim })));
+const JDBCOdysseySim = lazy(() => import("@/components/simulations/JDBCOdysseySim").then((m) => ({ default: m.JDBCOdysseySim })));
+const SQLDefenseAcademySim = lazy(() => import("@/components/simulations/SQLDefenseAcademySim").then((m) => ({ default: m.SQLDefenseAcademySim })));
+const DatabaseAssassinSim = lazy(() => import("@/components/simulations/DatabaseAssassinSim").then((m) => ({ default: m.DatabaseAssassinSim })));
+const AVLTreeSim = lazy(() => import("@/components/simulations/AVLTreeSim").then((m) => ({ default: m.AVLTreeSim })));
+const AVLDeletionSim = lazy(() => import("@/components/simulations/AVLDeletionSim").then((m) => ({ default: m.AVLDeletionSim })));
+const RedBlackSim = lazy(() => import("@/components/simulations/RedBlackSim").then((m) => ({ default: m.RedBlackSim })));
+const BTreeSim = lazy(() => import("@/components/simulations/BTreeSim").then((m) => ({ default: m.BTreeSim })));
+const PythonInterpreterCampaign = lazy(() => import("@/components/simulations/PythonInterpreterCampaign").then((m) => ({ default: m.PythonInterpreterCampaign })));
+const PythonDataTypesPlayground = lazy(() => import("@/components/simulations/PythonDataTypesPlayground").then((m) => ({ default: m.PythonDataTypesPlayground })));
+const PythonInputOutputPlayground = lazy(() => import("@/components/simulations/PythonInputOutputPlayground").then((m) => ({ default: m.PythonInputOutputPlayground })));
+const PythonConditionalsPlayground = lazy(() => import("@/components/simulations/PythonConditionalsPlayground").then((m) => ({ default: m.PythonConditionalsPlayground })));
+const PythonLoopsPlayground = lazy(() => import("@/components/simulations/PythonLoopsPlayground").then((m) => ({ default: m.PythonLoopsPlayground })));
+const PythonFunctionsPlayground = lazy(() => import("@/components/simulations/PythonFunctionsPlayground").then((m) => ({ default: m.PythonFunctionsPlayground })));
+const PythonStringsPlayground = lazy(() => import("@/components/simulations/PythonStringsPlayground").then((m) => ({ default: m.PythonStringsPlayground })));
+const PythonCollectionsPlayground = lazy(() => import("@/components/simulations/PythonCollectionsPlayground").then((m) => ({ default: m.PythonCollectionsPlayground })));
+const PythonFileHandlingPlayground = lazy(() => import("@/components/simulations/PythonFileHandlingPlayground").then((m) => ({ default: m.PythonFileHandlingPlayground })));
+const PythonExceptionHandlingPlayground = lazy(() => import("@/components/simulations/PythonExceptionHandlingPlayground").then((m) => ({ default: m.PythonExceptionHandlingPlayground })));
+const PythonModulesPlayground = lazy(() => import("@/components/simulations/PythonModulesPlayground").then((m) => ({ default: m.PythonModulesPlayground })));
+const PythonOOPPlayground = lazy(() => import("@/components/simulations/PythonOOPPlayground").then((m) => ({ default: m.PythonOOPPlayground })));
+const PythonInheritancePlayground = lazy(() => import("@/components/simulations/PythonInheritancePlayground").then((m) => ({ default: m.PythonInheritancePlayground })));
+const PythonDataAnalysisPlayground = lazy(() => import("@/components/simulations/PythonDataAnalysisPlayground").then((m) => ({ default: m.PythonDataAnalysisPlayground })));
+const PythonGradeManagementPlayground = lazy(() => import("@/components/simulations/PythonGradeManagementPlayground").then((m) => ({ default: m.PythonGradeManagementPlayground })));
+const BurgerOrderCampaign = lazy(() => import("@/components/simulations/BurgerOrderCampaign").then((m) => ({ default: m.BurgerOrderCampaign })));
+const TrafficSignalCampaign = lazy(() => import("@/components/simulations/TrafficSignalCampaign").then((m) => ({ default: m.TrafficSignalCampaign })));
+const BPlusTreeSim = lazy(() => import("@/components/simulations/BPlusTreeSim").then((m) => ({ default: m.BPlusTreeSim })));
+const SegmentTreeSim = lazy(() => import("@/components/simulations/SegmentTreeSim").then((m) => ({ default: m.SegmentTreeSim })));
+const FenwickCitySim = lazy(() => import("@/components/simulations/FenwickCitySim").then((m) => ({ default: m.FenwickCitySim })));
+const HeapCitySim = lazy(() => import("@/components/simulations/HeapCitySim").then((m) => ({ default: m.HeapCitySim })));
+const UnionVerseSim = lazy(() => import("@/components/simulations/UnionVerseSim").then((m) => ({ default: m.UnionVerseSim })));
+const HashCitySim = lazy(() => import("@/components/simulations/HashCitySim").then((m) => ({ default: m.HashCitySim })));
+const CuckooKingdomSim = lazy(() => import("@/components/simulations/CuckooKingdomSim").then((m) => ({ default: m.CuckooKingdomSim })));
+const TrieSim = lazy(() => import("@/components/simulations/TrieSim").then((m) => ({ default: m.TrieSim })));
+const PathfinderSim = lazy(() => import("@/components/simulations/PathfinderSim").then((m) => ({ default: m.PathfinderSim })));
+const BellmanFordSim = lazy(() => import("@/components/simulations/BellmanFordSim").then((m) => ({ default: m.BellmanFordSim })));
+const KruskalSim = lazy(() => import("@/components/simulations/KruskalSim").then((m) => ({ default: m.KruskalSim })));
+const PrimAlgorithmSim = lazy(() => import("@/components/simulations/PrimSim").then((m) => ({ default: m.PrimAlgorithmSim })));
+const GraphRaidersSim = lazy(() => import("@/components/simulations/GraphRaidersSim").then((m) => ({ default: m.GraphRaidersSim })));
+const JavaMemoryInspectorSim = lazy(() => import("@/components/simulations/JavaMemoryInspectorSim").then((m) => ({ default: m.JavaMemoryInspectorSim })));
+const JavaParabolaPlotterSim = lazy(() => import("@/components/simulations/JavaParabolaPlotterSim").then((m) => ({ default: m.JavaParabolaPlotterSim })));
+const JavaBinarySearchSim = lazy(() => import("@/components/simulations/JavaBinarySearchSim").then((m) => ({ default: m.JavaBinarySearchSim })));
+const JavaBubbleSortSim = lazy(() => import("@/components/simulations/JavaBubbleSortSim").then((m) => ({ default: m.JavaBubbleSortSim })));
+const JavaStringBufferSim = lazy(() => import("@/components/simulations/JavaStringBufferSim").then((m) => ({ default: m.JavaStringBufferSim })));
+const JavaBlueprintFactorySim = lazy(() => import("@/components/simulations/JavaBlueprintFactorySim").then((m) => ({ default: m.JavaBlueprintFactorySim })));
+const JavaMethodDispatcherSim = lazy(() => import("@/components/simulations/JavaMethodDispatcherSim").then((m) => ({ default: m.JavaMethodDispatcherSim })));
+const JavaObjectAssemblySim = lazy(() => import("@/components/simulations/JavaObjectAssemblySim").then((m) => ({ default: m.JavaObjectAssemblySim })));
+const JavaConstructorSelectorSim = lazy(() => import("@/components/simulations/JavaConstructorSelectorSim").then((m) => ({ default: m.JavaConstructorSelectorSim })));
+const JavaFamilyTreeSim = lazy(() => import("@/components/simulations/JavaFamilyTreeSim").then((m) => ({ default: m.JavaFamilyTreeSim })));
+const JavaInheritanceChainSim = lazy(() => import("@/components/simulations/JavaInheritanceChainSim").then((m) => ({ default: m.JavaInheritanceChainSim })));
+const JavaShapeFactorySim = lazy(() => import("@/components/simulations/JavaShapeFactorySim").then((m) => ({ default: m.JavaShapeFactorySim })));
+const JavaTryCatchSim = lazy(() => import("@/components/simulations/JavaTryCatchSim").then((m) => ({ default: m.JavaTryCatchSim })));
+const JavaMultipleCatchSim = lazy(() => import("@/components/simulations/JavaMultipleCatchSim").then((m) => ({ default: m.JavaMultipleCatchSim })));
+const JavaThrowsSim = lazy(() => import("@/components/simulations/JavaThrowsSim").then((m) => ({ default: m.JavaThrowsSim })));
+const JavaThreadLifecycleSim = lazy(() => import("@/components/simulations/JavaThreadLifecycleSim").then((m) => ({ default: m.JavaThreadLifecycleSim })));
+const JavaRunnableSim = lazy(() => import("@/components/simulations/JavaRunnableSim").then((m) => ({ default: m.JavaRunnableSim })));
+const JavaThreadPrioritySim = lazy(() => import("@/components/simulations/JavaThreadPrioritySim").then((m) => ({ default: m.JavaThreadPrioritySim })));
+const JavaThreadSyncSim = lazy(() => import("@/components/simulations/JavaThreadSyncSim").then((m) => ({ default: m.JavaThreadSyncSim })));
+const JavaIsAliveSim = lazy(() => import("@/components/simulations/JavaIsAliveSim").then((m) => ({ default: m.JavaIsAliveSim })));
+const JavaInterruptSim = lazy(() => import("@/components/simulations/JavaInterruptSim").then((m) => ({ default: m.JavaInterruptSim })));
+const JavaDaemonSim = lazy(() => import("@/components/simulations/JavaDaemonSim").then((m) => ({ default: m.JavaDaemonSim })));
+const JavaProducerConsumerSim = lazy(() => import("@/components/simulations/JavaProducerConsumerSim").then((m) => ({ default: m.JavaProducerConsumerSim })));
+const JavaPackageSim = lazy(() => import("@/components/simulations/JavaPackageSim").then((m) => ({ default: m.JavaPackageSim })));
+const JavaFXLabelImageSim = lazy(() => import("@/components/simulations/JavaFXLabelImageSim").then((m) => ({ default: m.JavaFXLabelImageSim })));
+const JavaFXTipCalcSim = lazy(() => import("@/components/simulations/JavaFXTipCalcSim").then((m) => ({ default: m.JavaFXTipCalcSim })));
+const JavaJDBCConnectSim = lazy(() => import("@/components/simulations/JavaJDBCConnectSim").then((m) => ({ default: m.JavaJDBCConnectSim })));
+const JavaJDBCInsertSim = lazy(() => import("@/components/simulations/JavaJDBCInsertSim").then((m) => ({ default: m.JavaJDBCInsertSim })));
+const JavaJDBCDeleteSim = lazy(() => import("@/components/simulations/JavaJDBCDeleteSim").then((m) => ({ default: m.JavaJDBCDeleteSim })));
+const QuantumWorkspace = lazy(() => import("@/components/QuantumWorkspace").then((m) => ({ default: m.QuantumWorkspace })));
+const BlochSphereSandbox = lazy(() => import("@/components/quantum/BlochSphereSandbox").then((m) => ({ default: m.BlochSphereSandbox })));
+const BB84QkdSimulator = lazy(() => import("@/components/quantum/BB84QkdSimulator").then((m) => ({ default: m.BB84QkdSimulator })));
+const RabiJaynesCummingsSim = lazy(() => import("@/components/quantum/RabiJaynesCummingsSim").then((m) => ({ default: m.RabiJaynesCummingsSim })));
+
+const LabPlayground = lazy(() => import("@/components/labs/LabPlayground"));
+
+function SimLoading() {
+  return <div role="status" className="p-10 text-center text-sm text-muted-foreground">Loading…</div>;
+}
+
 type WorkspaceSearch = {
   exp?: string;
   mode?: "learn" | "solve";
@@ -144,17 +154,25 @@ export const Route = createFileRoute("/workspace")({
     };
   },
   head: () => ({ meta: [{ title: "Compiler Sandbox — VLMS" }, { name: "description", content: "Isolated compiler sandbox and runtime workspace for running code." }] }),
-  component: Workspace,
+  // Only warms the cache; WorkspacePage reads the course through use()
+  loaderDeps: ({ search }) => ({ exp: search.exp }),
+  loader: async ({ deps }) => {
+    await loadCourse(courseIdOfExperiment(deps.exp));
+  },
+  component: WorkspacePage,
 });
 
-function getExperimentDetails(expId?: string) {
-  if (!expId) return null;
-  for (const course of Object.values(courses)) {
-    for (const week of course.weeks) {
-      for (const exp of week.experiments) {
-        if (exp.id === expId) return { course, week, experiment: exp };
-      }
-    }
+// Remount per experiment and mode, so steps, answers and output never carry over
+function WorkspacePage() {
+  const { exp, mode } = Route.useSearch();
+  const course = use(loadCourse(courseIdOfExperiment(exp)));
+  return <Workspace key={`${exp}|${mode}`} course={course} />;
+}
+
+function getExperimentDetails(course?: Course, expId?: string) {
+  for (const week of course?.weeks ?? []) {
+    const experiment = week.experiments.find((e) => e.id === expId);
+    if (course && experiment) return { course, week, experiment };
   }
   return null;
 }
@@ -1116,10 +1134,10 @@ plt.show()`);
   );
 }
 
-function Workspace() {
+function Workspace({ course }: { course?: Course }) {
   const { exp, mode } = Route.useSearch();
   const navigate = useNavigate();
-  const details = getExperimentDetails(exp);
+  const details = getExperimentDetails(course, exp);
 
   const title = details?.experiment.title || "Experiment Workspace";
   const courseTitle = details?.course.title || "Sandbox";
@@ -1574,6 +1592,12 @@ finally:
     }
   }, [isDataViz, datavizPyodideLoaded]);
 
+  // These labs have no simulation in their course data; they open a LabPlayground instead
+  const playgroundId =
+    details && !details.experiment.content?.simulation && /^(llms-w|dv-(pd|mpl|sp)-)/.test(details.experiment.id)
+      ? details.experiment.id
+      : undefined;
+  const hasSimulation = !!details?.experiment.content?.simulation || !!playgroundId;
   const WORKSPACE_STEPS = useMemo(() => {
     if (isMathCourse) {
       return ["Aim", "Theory", "Procedure", "Quiz", "References"];
@@ -1584,7 +1608,7 @@ finally:
       ? ["Aim", "Theory", "Pretest", "Procedure", "Tinkercad", "Posttest", "References"]
       : isQuantum
       ? ["Aim", "Theory", "Visualization", "Interactive Experiment", "Quiz"]
-      : ["Aim", "Theory", "Pretest", "Procedure", "Simulation", "Code Test", "Posttest", "References"]  
+      : ["Aim", "Theory", "Pretest", "Procedure", ...(hasSimulation ? ["Simulation"] : []), "Code Test", "Posttest", "References"]
     if (mode === "learn") {
       return baseSteps.filter(step => 
         ["aim", "theory", "pretest", "procedure", "visualization"].includes(step.toLowerCase())
@@ -1595,7 +1619,7 @@ finally:
       );
     }
     return baseSteps;
-  }, [mode, isAITools, isIot, isQuantum, isMathCourse]);
+  }, [mode, isAITools, isIot, isQuantum, isMathCourse, hasSimulation]);
   const experimentStartTime = useRef<number>(Date.now());
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [maxStepReached, setMaxStepReached] = useState(0);
@@ -1726,15 +1750,6 @@ finally:
   }
 
   const handleSubmit = async () => {
-    if (isMathCourse) {
-      toast.success("Module Completed Successfully! 🎉");
-      if (details?.course?.id) {
-        navigate({ to: `/course/${details.course.id}`, hash: 'experiments' });
-      } else {
-        navigate({ to: '/courses' });
-      }
-      return;
-    }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       if (details) markGuestSolved(details.experiment.id, details.course.id);
@@ -2231,7 +2246,8 @@ finally:
               Unlock Course for ₹50
             </Link>
             <Link
-              to={`/course/${details.course.id}`}
+              to="/course/$courseId"
+              params={{ courseId: details.course.id }}
               className="w-full sm:w-auto px-5 py-3 rounded-xl border border-border hover:bg-secondary text-xs font-semibold text-muted-foreground hover:text-foreground transition-all"
             >
               Back to Course
@@ -2482,6 +2498,7 @@ finally:
                   </div>
                 </div>
               ) : isQuantum ? (
+                <Suspense fallback={<SimLoading />}>
                 <QuantumWorkspace
                   experimentCode={details?.experiment?.code ?? ''}
                   isLoaded={quantumPyodideLoaded}
@@ -2489,6 +2506,7 @@ finally:
                   pyodideRef={quantumPyodideRef}
                   shimRef={quantumShimRef}
                 />
+                </Suspense>
               ) : isDataViz ? (
                 <DataVizWorkspace
                   experimentCode={details?.experiment?.code ?? ''}
@@ -2665,11 +2683,16 @@ finally:
                   </div>
                 </div>
               )}
+              <Suspense fallback={<SimLoading />}>
+              {/* Keep simulations usable on short laptop screens; the panel scrolls */}
+              <div className={currentStepName === "simulation" ? "h-[max(100%,600px)]" : "contents"}>
               {(() => {
                 const step = WORKSPACE_STEPS[activeStepIndex].toLowerCase();
                 // @ts-ignore - content is dynamically added
                 const content = details?.experiment?.content;
                 
+                if (step === "simulation" && playgroundId) return <LabPlayground id={playgroundId} />;
+
                 const dataKey = step === "quiz" ? "posttest" : step === "visualization" ? "theory" : step;
                 if (!content || !(content as any)[dataKey]) {
                   return (
@@ -2788,6 +2811,7 @@ finally:
                                                 src={imgMatch[2]}
                                                 alt={imgMatch[1]}
                                                 className="max-h-64 w-auto object-contain"
+                                                onError={(e) => { e.currentTarget.closest("figure")!.style.display = "none"; }}
                                               />
                                             </div>
                                             {imgMatch[1] && (
@@ -3802,6 +3826,8 @@ finally:
 
                 return null;
               })()}
+              </div>
+              </Suspense>
               </div>
               
               <div className="flex items-center justify-between border-t border-white/20 dark:border-white/10 p-6 bg-white/20 dark:bg-black/20 backdrop-blur-md">

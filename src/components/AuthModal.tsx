@@ -70,6 +70,10 @@ export function AuthModal({ isOpen, onClose, onAuthenticated, courseId }: Props)
         });
         if (authError) throw new Error(authError.message);
         if (!data.user) throw new Error('Sign-up failed. Please try again.');
+        if (!data.session) {
+          setSuccess('Account created! Open the confirmation link we emailed you, then sign in.');
+          return;
+        }
         setSuccess('Account created! Signing you in…');
         setTimeout(() => { onAuthenticated(); }, 1200);
       }
@@ -78,6 +82,16 @@ export function AuthModal({ isOpen, onClose, onAuthenticated, courseId }: Props)
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleForgotPassword = async () => {
+    setError(''); setSuccess('');
+    if (!email.trim()) { setError('Enter your email above first, then click "Forgot password?".'); return; }
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (resetError) setError(resetError.message);
+    else setSuccess('If that email has an account, a reset link is on its way.');
   };
 
   if (!isOpen) return null;
@@ -136,6 +150,10 @@ export function AuthModal({ isOpen, onClose, onAuthenticated, courseId }: Props)
                 {loading ? 'Signing in…' : 'Sign In'}
               </button>
             </form>
+
+            <p className="am-switch-row">
+              <button type="button" onClick={handleForgotPassword} className="am-switch-link">Forgot password?</button>
+            </p>
 
             <p className="am-switch-row">
               New to VLMS?{' '}

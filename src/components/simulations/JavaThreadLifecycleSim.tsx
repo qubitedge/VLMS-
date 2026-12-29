@@ -40,21 +40,21 @@ export function JavaThreadLifecycleSim() {
           {/* Connecting Lines (Simplified) */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-slate-300 stroke-2 fill-none">
             {/* NEW -> RUNNABLE */}
-            <path d="M 20% 50% L 30% 50%" markerEnd="url(#arrow)" />
+            <line x1="20%" y1="50%" x2="30%" y2="50%" markerEnd="url(#arrow)" />
             {/* RUNNABLE -> TERMINATED */}
-            <path d="M 40% 60% L 40% 75%" markerEnd="url(#arrow)" />
+            <line x1="40%" y1="60%" x2="40%" y2="75%" markerEnd="url(#arrow)" />
             
             {/* RUNNABLE <-> TIMED_WAITING */}
-            <path d="M 45% 45% L 60% 25%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
-            <path d="M 60% 20% L 45% 40%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
+            <line x1="45%" y1="45%" x2="60%" y2="25%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
+            <line x1="60%" y1="20%" x2="45%" y2="40%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
 
             {/* RUNNABLE <-> WAITING */}
-            <path d="M 50% 50% L 60% 50%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
-            <path d="M 60% 55% L 50% 55%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
+            <line x1="50%" y1="50%" x2="60%" y2="50%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
+            <line x1="60%" y1="55%" x2="50%" y2="55%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
 
             {/* RUNNABLE <-> BLOCKED */}
-            <path d="M 45% 55% L 60% 75%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
-            <path d="M 60% 80% L 45% 60%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
+            <line x1="45%" y1="55%" x2="60%" y2="75%" markerEnd="url(#arrow)" strokeDasharray="5,5" />
+            <line x1="60%" y1="80%" x2="45%" y2="60%" markerEnd="url(#arrow)" strokeDasharray="5,5" stroke="#06b6d4" />
             
             <defs>
               <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">

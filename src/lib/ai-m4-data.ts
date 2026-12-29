@@ -1,4 +1,4 @@
-import { Experiment } from "./course-data";
+import type { Experiment } from "./course-data";
 
 export const aiM4Experiments: Experiment[] = [
   {

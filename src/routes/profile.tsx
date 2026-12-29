@@ -15,6 +15,7 @@ import {
   supabase, getProfile, updateProfile, getUserBadges,
   type Profile, type UserBadge
 } from "@/lib/supabase";
+import { courseIndex } from "@/lib/course-index";
 import { getCompletedCourses, type CompletedCourse } from "@/lib/course-utils";
 
 export const Route = createFileRoute("/profile")({
@@ -131,12 +132,9 @@ const completedCourseCounts: Record<string, number> = {};
 });
 
 // Count total experiments per course from local course data
-const { courses } = await import('@/lib/course-data');
 let hasCompletedCourse = false;
-for (const [courseId, course] of Object.entries(courses)) {
-  const totalExps = course.weeks.reduce(
-    (sum: number, w: any) => sum + w.experiments.length, 0
-  );
+for (const [courseId, course] of Object.entries(courseIndex)) {
+  const totalExps = course.experiments.length;
   if ((completedCourseCounts[courseId] ?? 0) >= totalExps) {
     hasCompletedCourse = true;
     break;

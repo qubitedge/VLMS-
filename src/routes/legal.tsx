@@ -61,7 +61,7 @@ export const Route = createFileRoute("/legal")({
   component: LegalPage,
 });
 
-export function LegalPage() {
+function LegalPage() {
   const searchParams = useSearch({ from: "/legal" });
   
   const [activeTab, setActiveTab] = useState<string>(searchParams.tab || "all");
@@ -79,7 +79,6 @@ export function LegalPage() {
     message: "",
     consent: false,
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
 
   // Sync tab with URL search parameter if changed
@@ -179,12 +178,15 @@ export function LegalPage() {
       toast.error("Please fill all required fields and accept the acknowledgement.");
       return;
     }
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setFormSubmitted(true);
-      toast.success("Your ticket has been logged successfully! Ticket ID: #VLMS-" + Math.floor(100000 + Math.random() * 900000));
-    }, 1000);
+    // There is no ticket backend, so hand the report to the user's mail app
+    const to =
+      formData.category === "security" ? LEGAL_METADATA.securityEmail
+      : formData.category === "privacy" ? LEGAL_METADATA.grievanceEmail
+      : LEGAL_METADATA.contactEmail;
+    const subject = `[${formData.category} / ${formData.severity}] ${formData.subject}`;
+    const body = `${formData.message}\n\nFrom: ${formData.name} <${formData.email}>`;
+    window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setFormSubmitted(true);
   };
 
   return (
@@ -583,9 +585,9 @@ export function LegalPage() {
                       {formSubmitted ? (
                         <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-3 animate-fade-in">
                           <Check className="size-8 text-emerald-500 mx-auto" />
-                          <h4 className="font-bold text-foreground text-base">Inquiry Submitted Successfully</h4>
+                          <h4 className="font-bold text-foreground text-base">Almost done: send the email</h4>
                           <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                            Thank you. Our Grievance and Support Officer has logged your inquiry. You will receive an official confirmation at <strong className="text-foreground">{formData.email}</strong> within 24 hours.
+                            Your report has been opened as a draft in your email app. Press send there to submit it. If nothing opened, write to <strong className="text-foreground">{LEGAL_METADATA.contactEmail}</strong>.
                           </p>
                           <button
                             onClick={() => {
@@ -715,17 +717,10 @@ export function LegalPage() {
 
                           <button
                             type="submit"
-                            disabled={isSubmitting}
                             className="mt-4 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan text-cyan-foreground font-semibold text-xs sm:text-sm hover:bg-cyan/90 transition-all shadow-md shadow-cyan/20 active:scale-95 disabled:opacity-50"
                           >
-                            {isSubmitting ? (
-                              <>Logging Ticket...</>
-                            ) : (
-                              <>
-                                <Send className="size-4" />
-                                Submit Official Report
-                              </>
-                            )}
+                            <Send className="size-4" />
+                            Submit Official Report
                           </button>
                         </form>
                       )}

@@ -1,6 +1,6 @@
 // lib/comp-arch-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { compArchShortNotes } from './math-c3-short-notes';
 
 export const compArchCourse: Course = {

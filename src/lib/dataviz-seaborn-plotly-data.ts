@@ -1,6 +1,6 @@
 // lib/dataviz-seaborn-plotly-data.ts
 
-import { Course } from './course-data';
+import type { Course } from './course-data';
 import { datavizSeabornPlotlyShortNotes } from './dataviz-seaborn-plotly-short-notes';
 
 export const datavizSeabornPlotlyCourse: Course = {
